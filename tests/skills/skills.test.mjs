@@ -128,6 +128,22 @@ test('required reference files exist', () => {
   }
 });
 
+// designmate-system makes one text style per type token, and its step 3 names them.
+test('designmate-system: step 3 lists the type tokens of every shipped theme', () => {
+  const text = read(path.join(skillsDir, 'designmate-system', 'SKILL.md'));
+  const m = text.match(/^3\. \*\*Text styles\.\*\*.*?\(([^)]+)\)/m);
+  assert.ok(m, 'step 3 "Text styles" lists the styles in brackets');
+  const listed = m[1].split(',').map((s) => s.trim()).sort();
+  const themesDir = path.join(root, 'themes');
+  const themes = fs.readdirSync(themesDir).filter((f) => f.endsWith('.tokens.json'));
+  assert.ok(themes.length >= 2, `found ${themes.length} themes`);
+  for (const file of themes) {
+    const { type } = JSON.parse(read(path.join(themesDir, file)));
+    const keys = Object.keys(type).filter((k) => !k.startsWith('$')).sort();
+    assert.deepEqual(listed, keys, `themes/${file}: its type tokens differ from SKILL.md step 3`);
+  }
+});
+
 // Each skill is installed on its own, so each carries a copy of the notes. Edit both the same way.
 test('the two figwright-notes.md files are byte-identical', () => {
   const [system, screens] = SKILLS.map((name) =>

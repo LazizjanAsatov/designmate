@@ -1,36 +1,45 @@
 # Core components
 
-Fourteen components. All are built inside the `Components` section of the `Design System` page. Every
-colour binds to a `role/...` variable in `Designmate Color`. Every gap, padding, size and radius binds
-to a `space/...` or `radius/...` variable in `Designmate Size`. Every text uses a `Designmate/<type>`
+Seventeen Figma components, with these exact names: Button, Input, Select, Checkbox, Badge, Card,
+KPI tile, Table header cell, Table body cell, Table row, Tab item, Tabs, Sidebar nav item, Top bar,
+Modal, Toast, Empty state. That is 15 variant sets plus 2 single components (Tabs, Top bar). The
+data table is three of them (Table header cell, Table body cell, Table row), and the tabs are two
+(Tab item, Tabs).
+
+All are built inside the `Components` section of the `Design System` page. Every colour binds to a
+`role/...` variable in `Designmate Color`. Every gap, padding, size and radius binds to a
+`space/...` or `radius/...` variable in `Designmate Size`. Every text uses a `Designmate/<type>`
 text style. Every shadow uses a `Designmate/shadow-<size>` effect style. Sizes below are px, with the
 token in brackets.
 
 ## How to build any component
 
-1. Make the main component with `create_component`, named as in the headings below.
+1. Make the main component with `create_component`, named as in the headings below. Inside a `batch`, create it empty, with a name and size, and build its parts into it: `fromNodeId` is refused in a batch (see [figwright-notes.md](./figwright-notes.md)).
 2. Build its parts with auto-layout (`set_auto_layout`). Size with HUG and FILL (`set_layout_props`), not fixed numbers, except where a fixed height is given here.
 3. Bind as you build: `bind_variable_to_paint` for fills and strokes, `bind_variable_to_node` for padding, gap, width, height and corner radius, `apply_style_to_node` for text and shadows.
-4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md`), then `combine_as_variants`, only when no set with that name exists yet. Read the set back to confirm the properties were derived. To add a variant to an existing set, see "Re-running" in SKILL.md. Never combine components that are already in a set.
-5. Editable text and optional parts become component properties: `add_component_property`, then `bind_component_property`. A property that is declared but not bound does nothing.
-6. Add a one-line description with `set_component_documentation`.
-7. Make the minimum hit area at least 32 high for dense desktop controls, as set below.
+4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md, State=Default`), then `combine_as_variants`, only when no set with that name exists yet. Read the set back to confirm the properties were derived. Then lay the set out as a grid, because combined members sit on top of each other: `set_auto_layout` with `layoutMode: "GRID"`, `gridColumnCount` set to the number of values of the first property, `gridAutoTracks: "ROWS"` and `gridItemsPositioning: "ROW_AUTO_FLOW"`. Bind the padding and both gaps (`gridRowGap`, `gridColumnGap`) to `space/4`, and size the set HUG. Never set `gridRowCount`: it fails. To add a variant to an existing set, see "Re-running" in SKILL.md. Never combine components that are already in a set.
+5. Editable text and optional parts become component properties: `add_component_property`, then `bind_component_property`. A property that is declared but not bound does nothing. A text property's default is shared by every variant of the set. Choose default copy that fits all variants, and set real copy on each Specimen instance.
+6. Icons are fixed glyphs in this version. Draw each with `create_vector`, and pass `strokes: []` or a stroke bound to a role: a new vector gets a 1 px black stroke. Hide an icon with its boolean when the glyph does not fit.
+7. Add a one-line description with `set_component_documentation`.
+8. Make the minimum hit area at least 32 high for dense desktop controls, as set below.
 
 Colour pairs must keep text contrast of at least 4.5 to 1. Do not use `role/text-tertiary` for text
-that carries meaning on its own.
+that carries meaning on its own. Disabled controls are exempt from the 4.5 to 1 rule, so the
+contrast checks do not flag them.
 
 ## Button
 
 - Anatomy: a horizontal frame, an optional leading icon slot, a label, an optional trailing icon slot.
-- Variants: `Variant` = Primary, Secondary, Ghost, Danger. `Size` = Sm, Md. That is 8 members.
+- Variants: `Variant` = Primary, Secondary, Ghost, Danger. `Size` = Sm, Md. `State` = Default, Disabled. That is 16 members.
 - Properties: label (text), show leading icon, show trailing icon (booleans).
 - Size Md: height 40, horizontal padding `space/4`, gap `space/2`, text `Designmate/body-strong`.
 - Size Sm: height 32, horizontal padding `space/3`, gap `space/1`, text `Designmate/small`.
 - Radius: `radius/md`.
-- Primary: fill `role/primary`, text `role/on-primary`. Hover colour is `role/primary-hover` (document it, do not add a state).
+- Primary: fill `role/primary`, text `role/on-primary`. Hover colour is `role/primary-hover` (document it, do not add a Hover state).
 - Secondary: fill `role/surface`, stroke `role/border-strong` 1, text `role/text`.
 - Ghost: no fill, text `role/primary`.
 - Danger: fill `role/danger`, text `role/on-primary`.
+- `State=Disabled`, for every Variant and Size: fill `role/surface-muted` (Ghost: no fill), no stroke, text and icons `role/text-tertiary`.
 
 ## Input
 
@@ -40,6 +49,7 @@ that carries meaning on its own.
 - Field: height 40, horizontal padding `space/3`, radius `radius/md`, fill `role/surface`, stroke `role/border-strong` 1. The gap between label, field and helper is `space/1`.
 - Text: label `Designmate/small`, value `Designmate/body`, helper `Designmate/caption`.
 - Value colour `role/text`. Placeholder colour `role/text-tertiary`. Helper colour `role/text-secondary`.
+- A placeholder is set as the value text, with the text fill overridden to `role/text-tertiary`. Bind that fill to the variable, never a hex.
 - Focus: stroke `role/primary` 2. Error: stroke `role/danger`, helper colour `role/danger`. Disabled: fill `role/surface-muted`, text `role/text-tertiary`.
 
 ## Select
@@ -56,9 +66,9 @@ that carries meaning on its own.
 - Label: `Designmate/body`, colour `role/text`. Disabled: colours `role/text-tertiary`.
 - The row is at least 32 high, so the hit area is large enough.
 
-## Badge (status pill)
+## Badge
 
-- Anatomy: a horizontal frame with an optional 6 by 6 dot and a label.
+- Anatomy: a status pill. A horizontal frame with an optional 6 by 6 dot and a label.
 - Variants: `Status` = Success, Warning, Danger, Info, Idle.
 - Height 24, horizontal padding `space/2`, gap `space/1`, radius `radius/full`, text `Designmate/caption`.
 - Fill is the `-soft` role, text and dot are the strong role: Success uses `role/success-soft` and `role/success`, and the same pattern for Warning, Danger, Info and Idle.
@@ -74,26 +84,36 @@ that carries meaning on its own.
 
 ## KPI tile
 
-- Anatomy: a Card-style frame with a label, a big number, and an optional delta line (an arrow, a percent, and a note).
-- Variants: `Trend` = None, Up, Down, Flat. Up is `role/success`, Down is `role/danger`, Flat is `role/text-secondary`. (Down is not always bad. Tell the user to override the colour when it is not.)
+- Anatomy: a Card-style frame with a label, a figure, and an optional delta line (an arrow, the delta text, and a note).
+- Variants: `Trend` = Up, Down, Flat, None sets the arrow. None has no arrow. `Tone` = Good, Bad, Neutral sets the colour of the arrow and the delta text: Good is `role/success`, Bad is `role/danger`, Neutral is `role/text-secondary`.
+- Six members: `Trend=Up, Tone=Good`, `Trend=Up, Tone=Bad`, `Trend=Down, Tone=Good`, `Trend=Down, Tone=Bad`, `Trend=Flat, Tone=Neutral`, `Trend=None, Tone=Neutral`. The set's description says which combinations exist.
 - Frame: fill `role/surface`, stroke `role/border` 1, radius `radius/lg`, padding `space/5`, gap `space/2`.
-- Label `Designmate/small`, colour `role/text-secondary`. Number `Designmate/number` (or `Designmate/h1` for a count that is not an amount), colour `role/text`. Delta `Designmate/caption`.
-- The number is left aligned. Properties: label, value, delta text (text), show delta (boolean).
+- Label `Designmate/small`, colour `role/text-secondary`. Figure `Designmate/kpi`, colour `role/text`, for every KPI figure: counts, rates and amounts. If the theme has no `kpi`, the figure uses `Designmate/h1`. Delta line `Designmate/caption`. The note is `role/text-secondary` in every member.
+- The figure is left aligned. Properties: label, value, delta text (text), show delta (boolean).
 
-## Data table
+## Table header cell
 
-Three parts. Build them as separate components, then assemble the table in screens.
+- Height 40, horizontal padding `space/3`, fill `role/surface-muted`, bottom stroke `role/border` 1, text `Designmate/small` in `role/text-secondary`.
+- Variants: `Align` = Left, Right (Right is for amount columns), `Sort` = None, Asc, Desc.
 
-- **Header cell**: height 40, horizontal padding `space/3`, fill `role/surface-muted`, bottom stroke `role/border` 1, text `Designmate/small` in `role/text-secondary`. Variants: `Align` = Left, Right (Right is for amount columns), `Sort` = None, Asc, Desc.
-- **Body cell**: height 48, horizontal padding `space/3`, bottom stroke `role/border` 1, text `Designmate/body` in `role/text`. Variants: `Type` = Text, Amount. Amount is right aligned and uses `Designmate/number`. A negative amount can use `role/danger`.
-- **Row**: a horizontal frame that holds cells, fill `role/surface`. Variants: `State` = Default, Hover, Selected. Hover fill `role/surface-muted`. Selected fill `role/primary-soft`.
-- Cells fill the row's width equally (FILL). The table itself is made in screens from a header row and body rows.
+## Table body cell
+
+- Height 48, horizontal padding `space/3`, bottom stroke `role/border` 1, text `Designmate/body` in `role/text`.
+- Variants: `Type` = Text, Amount. Amount is right aligned and uses `Designmate/number`. A negative amount can use `role/danger`.
+
+## Table row
+
+- A horizontal frame that holds cells, fill `role/surface`. Variants: `State` = Default, Hover, Selected. Hover fill `role/surface-muted`. Selected fill `role/primary-soft`.
+- Cells fill the row's width equally (FILL). The table itself is made in screens from a header row and body rows. On a screen, a body row is an auto-layout frame of cell instances. The Table row component shows the row states.
+
+## Tab item
+
+- Variants: `State` = Default, Active, Disabled.
+- Height 40, horizontal padding `space/4`, text `Designmate/body-strong`. Active has text `role/primary` and a 2 px bottom line `role/primary`. Default has text `role/text-secondary`. Disabled has text `role/text-tertiary`.
 
 ## Tabs
 
-- Anatomy: a horizontal frame of tab items over a 1 px line (`role/border`).
-- Tab item variants: `State` = Default, Active, Disabled.
-- Item: height 40, horizontal padding `space/4`, text `Designmate/body-strong`. Active has text `role/primary` and a 2 px bottom line `role/primary`. Default has text `role/text-secondary`. Disabled has text `role/text-tertiary`.
+- A single component: a horizontal frame of Tab item instances over a 1 px line (`role/border`).
 
 ## Sidebar nav item
 
@@ -104,9 +124,10 @@ Three parts. Build them as separate components, then assemble the table in scree
 
 ## Top bar
 
-- Anatomy: a horizontal frame, full width. Left: page title. Middle: a flexible space. Right: an actions slot (search, buttons, a user chip).
+- Anatomy: a horizontal frame, full width. Left: the title. Middle: a flexible space. Right: an actions slot (a search field, buttons, a user chip).
+- Properties: `Show search` (boolean), bound to the search field's visibility. Its default is false.
 - Height 64, horizontal padding `space/6`, fill `role/surface`, bottom stroke `role/border` 1.
-- Title `Designmate/h2`, colour `role/text`.
+- Title `Designmate/h2`, colour `role/text`. The title is the product or section name. The page's `h1` sits in the page header, not in the top bar.
 
 ## Modal
 
@@ -129,20 +150,23 @@ Three parts. Build them as separate components, then assemble the table in scree
 - Variants: `Kind` = Empty, Error, NoResults.
 - Gap `space/3`, padding `space/10`. Title `Designmate/h3`, message `Designmate/body` in `role/text-secondary`. Error uses `role/danger` for the icon.
 - Properties: title, message (text), show action (boolean).
+- A state's action is a Secondary Button when the page already shows a Primary. Use a Primary only when the state fills the whole page. Build every kind with a Secondary, the usual case. The Error kind's action reads "Try again", and the NoResults kind's reads "Clear filters".
 
 ## Order of building
 
-Badge, Button, Checkbox, Input, Select, Tabs, Sidebar nav item, Card, KPI tile, Data table parts,
-Top bar, Modal, Toast, Empty state. Parts first, then what contains them. Use real instances of
-Button inside Modal and Empty state.
+Badge, Button, Checkbox, Input, Select, Tab item, Tabs, Sidebar nav item, Card, KPI tile, Table
+header cell, Table body cell, Table row, Top bar, Modal, Toast, Empty state. Parts first, then what
+contains them. Use real instances of Button inside Modal and Empty state.
 
 ## Specimen
 
-Section `Specimen`, laid out as vertical bands with `space/10` between bands:
+Section `Specimen`, laid out as vertical bands with `space/10` between bands. Each band is its own
+frame, so it can be redrawn and checked on its own:
 
 1. Colour: each scale as a row of swatches with its step number, then each role as a swatch with its name.
-2. Type: each `Designmate/<type>` style, set in a sample line with its name and size.
+2. Type: each style gets one sample line whose text is the style's name and size, for example "h2 · 20/28 Semi Bold".
 3. Shadow, spacing and radius: one square per shadow, one bar per space token, one box per radius.
 4. Components: one band per component, showing each variant.
 
-Label text in the Specimen uses the same text styles and colours as everything else.
+Label text in the Specimen uses the same text styles and colours as everything else. Bind the
+Specimen's gaps and padding to tokens. Swatch and bar sizes may be fixed numbers.
