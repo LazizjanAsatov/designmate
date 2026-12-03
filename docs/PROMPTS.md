@@ -16,7 +16,7 @@ Ping Figma to check the connection, then tell me the name of the open file and t
 Use the designmate-system skill to build the design system in this file with the violet theme. When you finish, tell me what you created.
 ```
 
-Use `neutral` for the plain default theme. Running this again updates the design system instead of making a second copy.
+Use `neutral` for the default theme: slate greys with an indigo primary. Running this again updates the design system instead of making a second copy.
 
 ### 3. Update after a theme change
 
@@ -29,7 +29,7 @@ Setup copies the themes into the skill when it installs. Editing the repository 
 ### 4. A reconciliation dashboard
 
 ```
-Use the designmate-screens skill to design a desktop dashboard called "Daily reconciliation". Four KPI tiles: Matched 1,284, Unmatched 37, Pending 112, Total volume 482,930.50 USD. Below them, filters for date, status and provider, then a transactions table. Make up 10 rows with IDs, dates, amounts and a status of Matched, Pending or Failed.
+Use the designmate-screens skill to design a desktop dashboard called "Daily reconciliation". Four KPI tiles: Matched 1,284, Unmatched 37, Pending 112, Total volume USD 482.9K. Below them, filters for date, status and provider, then a transactions table. Make up 10 rows with IDs, dates, amounts and a status of Matched, Pending or Failed.
 ```
 
 ### 5. A data table with amounts and statuses
@@ -59,7 +59,7 @@ Take the Payouts page in this file and, using the designmate-screens skill, add 
 ### 9. A settings screen
 
 ```
-Use the designmate-screens skill to design a "Notifications" settings screen with a left sidebar, a list of toggles for email, chat and weekly summary, and a Save button. Keep the sidebar the same as the dashboard.
+Use the designmate-screens skill to design a "Notifications" settings screen. Keep the app sidebar the same as the dashboard. In the content area, put a settings menu on the left, then a list of toggles for email, chat and weekly summary, and a Save button.
 ```
 
 ### 10. Review an existing screen

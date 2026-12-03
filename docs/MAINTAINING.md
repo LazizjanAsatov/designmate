@@ -64,7 +64,7 @@ bash tests/wrappers/setup-sh.test.sh
    - `get_fonts`, first, while the file is still blank: does it still list no fonts? The designmate-system skill's step 3 (Fonts) and its `references/variables.md` rely on this.
    - Batch timeouts: does a batch that answers with a timeout still run on in Figma? A batch of 10 text writes, sent while the Figma window is minimized, is likely to time out.
    - `create_text` names: is a `name` still ignored?
-   - `create_vector` default strokes: does a new vector still get a 1 px black stroke?
+   - `create_vector` default strokes: does a new vector still get a 1 px black stroke? And does `strokes: []` leave it with no stroke?
    - The `reorder_nodes` index: within one parent, does a move to a later index still land one place early?
    - The publishing default: called without `hiddenFromPublishing`, does `create_variable_collection` still answer `false`, against its own description?
 

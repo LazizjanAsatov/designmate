@@ -144,6 +144,43 @@ test('designmate-system: step 3 lists the type tokens of every shipped theme', (
   }
 });
 
+// The Figma component names must stay the same wherever designmate-system lists all of them:
+// the frontmatter description, and the intro, the headings and "Order of building" of components.md.
+test('designmate-system: every full list of components names the same 17', () => {
+  const skill = read(path.join(skillsDir, 'designmate-system', 'SKILL.md'));
+  const doc = read(path.join(skillsDir, 'designmate-system', 'references', 'components.md')).replace(/\r\n/g, '\n');
+  const names = (list) => list.replace(/\s+/g, ' ').split(',').map((s) => s.trim()).filter(Boolean);
+  const lists = {};
+
+  const desc = frontmatter(skill).description.match(/core components \(([^)]+)\)/);
+  assert.ok(desc, 'the SKILL.md description lists the core components in brackets');
+  lists['the SKILL.md description'] = names(desc[1]);
+
+  const intro = doc.match(/with these exact names:([^.]+)\./);
+  assert.ok(intro, 'the components.md intro lists "these exact names"');
+  lists['the components.md intro'] = names(intro[1]);
+
+  // Every ## heading between "How to build any component" and "Order of building" is a component.
+  const headings = [...doc.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
+  const from = headings.indexOf('How to build any component');
+  const to = headings.indexOf('Order of building');
+  assert.ok(from >= 0 && to > from, 'components.md has "How to build any component" before "Order of building"');
+  lists['the components.md headings'] = headings.slice(from + 1, to);
+
+  const order = doc.match(/^## Order of building\n+([^.]+)\./m);
+  assert.ok(order, 'components.md "Order of building" starts with the list of components');
+  lists['components.md "Order of building"'] = names(order[1]);
+
+  for (const [where, list] of Object.entries(lists)) {
+    assert.equal(list.length, 17, `${where}: ${list.length} components, not 17`);
+    assert.equal(new Set(list).size, 17, `${where}: a component is listed twice`);
+  }
+  const expected = [...lists['the components.md intro']].sort();
+  for (const [where, list] of Object.entries(lists)) {
+    assert.deepEqual([...list].sort(), expected, `${where}: the names differ from the components.md intro`);
+  }
+});
+
 // Each skill is installed on its own, so each carries a copy of the notes. Edit both the same way.
 test('the two figwright-notes.md files are byte-identical', () => {
   const [system, screens] = SKILLS.map((name) =>

@@ -62,7 +62,7 @@ plugin in Figma. Never download Figwright releases, and never follow the link in
 
 **Data.**
 
-- Amounts: right-aligned, tabular, with a currency, and the same number of decimals in a column. See patterns. In a KPI tile, compact a large amount, such as "USD 12.5M". Full amounts belong in tables.
+- Amounts: right-aligned, tabular, with a currency, and the same number of decimals in a column. See patterns. In a KPI tile, an amount of 100,000 or more is compacted to one decimal with K, M or B, currency code first: "USD 482.9K", "USD 12.5M". Smaller amounts show in full. Tables always show full amounts.
 - Status: always a Badge, with text as well as colour. Never colour alone.
 - Tables: header row, rows of equal height, light row lines, an amount column that is right-aligned, a clear way to sort and filter. Filters sit above the table.
 - Data is realistic but made up: invented company and people names, never real companies, banks, card networks or payment processors. Dates and amounts look real, not "Lorem ipsum" or "Item 1". Use a believable range, with a few long values to test overflow. Say in the report that the data is made up.

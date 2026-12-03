@@ -67,7 +67,7 @@ The design system is a page in your Figma file with colours, text styles, shadow
 Use the designmate-system skill to build the design system in this file with the violet theme.
 ```
 
-Use `neutral` instead of `violet` for the plain default. Running it again updates what is there. It does not make duplicates.
+Use `neutral` instead of `violet` for the default theme: slate greys with an indigo primary. Running it again updates what is there. It does not make duplicates.
 
 Keep the Figma window visible, not minimized or covered, while Claude builds the design system or a screen. Figma slows text writes to about one a minute when its window is hidden.
 

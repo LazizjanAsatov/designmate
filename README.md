@@ -112,7 +112,7 @@ When there is a new version, get the new Designmate folder and run setup again. 
 
 Two themes ship in `themes/`:
 
-- `neutral`: a polished, plain default for anyone.
+- `neutral`: the default. Slate greys with an indigo primary.
 - `violet`: a purple theme. Colours and font only.
 
 Both use the Inter font, which comes with Figma on Windows and Mac.

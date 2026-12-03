@@ -20,7 +20,7 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 ## 3. Hierarchy
 
 - [ ] There is one clear primary action, and it is a Primary Button. One Primary per view, states included: an Empty or Error state's action is a Secondary when the page shows a Primary.
-- [ ] One `h1`, the page title. KPI figures use `Designmate/kpi`, not `h1`. The first thing the eye lands on is the most important thing.
+- [ ] One `h1`, the page title. KPI figures use `Designmate/kpi`, not `h1` (or `h1` when the file has no `Designmate/kpi`; say so in the report). The first thing the eye lands on is the most important thing.
 - [ ] Hierarchy comes from the type styles and from weight, not from many colours.
 - [ ] Secondary text uses `role/text-secondary`. Nothing important uses `role/text-tertiary`.
 - [ ] Primary colour appears only on the primary action, the active nav item, selection and links.
@@ -46,7 +46,7 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 - [ ] Fills and strokes resolve to `role/...` variables. No raw hex on any node.
 - [ ] Gaps, padding, sizes and radius resolve to `space/...` and `radius/...` variables where a token exists.
 - [ ] Every text node has a `Designmate/...` text style. Shadows use `Designmate/shadow-...`.
-- [ ] Every control is an instance of a component. There are no loose copies drawn by hand and no detached instances.
+- [ ] Every control is an instance of a component. There are no loose copies drawn by hand and no detached instances. The recipe frames from patterns.md are local on purpose: content cards, body rows, status cells and loading tiles.
 - [ ] Layers have clear names. No `Frame 123` or `Rectangle 4`.
 
 ## Report after the loop

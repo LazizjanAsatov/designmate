@@ -32,7 +32,7 @@ The team's patterns. Use the components from the file's Design System page. Toke
 
 - A row of 3 or 4 KPI tiles at the top of a dashboard, each spanning equal columns (3 columns each of 12, or 4 each for three tiles).
 - Each tile: a short label, one figure, one delta line. Do not add charts inside a tile in v1.
-- The figure uses `Designmate/kpi`, for counts, rates and amounts alike. Compact a large amount, such as "USD 12.5M". Full amounts belong in tables.
+- The figure uses `Designmate/kpi`, for counts, rates and amounts alike. An amount of 100,000 or more is compacted to one decimal with K, M or B, currency code first: "USD 482.9K", "USD 12.5M". Smaller amounts show in full. Tables always show full amounts.
 - Order by importance, left to right. The most important number is first.
 - Do not colour the tile. Only the delta line carries a status colour.
 - Choose `Trend` by the direction of the change and `Tone` by its meaning. Fewer unmatched items is good: `Trend=Down, Tone=Good`.
@@ -74,7 +74,7 @@ A Status cell type, a Pagination component, a Date range field and swappable ico
 - **List page**: top bar, title and primary action, filters, table card, pagination.
 - **Detail page**: top bar, breadcrumb or back link, title with status Badge, Tabs, then two columns: main content (8 of 12) and a side card (4 of 12).
 - **Form page**: title, one column of at most 560 wide, labelled Inputs, then actions at the bottom, Secondary on the left of the Primary. Group long forms in cards with an h3 heading.
-- **Settings**: Sidebar nav item list on the left (3 of 12), content on the right.
+- **Settings**: a settings menu, a list of Sidebar nav item instances, inside the content area. It takes 3 of the content area's 12 columns and sits to the right of the 240-wide app sidebar. The settings fill the other 9 columns.
 
 ## App shell
 

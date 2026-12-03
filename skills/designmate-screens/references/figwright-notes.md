@@ -16,6 +16,9 @@ say. Where the two differ, follow these notes. The most important come first.
 - Poll with a cheap read (note 8) on the parent the batch writes into. Wait until the last op's
   result shows, or until the first op's node is gone, which means the batch rolled back. Only then
   write to that area again.
+- A style or variable batch has no parent node. Poll it with the matching read instead:
+  `get_styles` for styles, `get_variable_defs` for variables. Wait in the same way, for the last
+  op's style or variable to show, or for the first op's to be gone.
 - If nothing changes after about 5 minutes of polling, stop and tell the user.
 
 ## 2. One write at a time
@@ -27,8 +30,8 @@ say. Where the two differ, follow these notes. The most important come first.
 
 ## 3. Text writes are the slow path
 
-- Each text write waits for a font load: `create_text`, `set_text`, `apply_style_to_node` on a text,
-  and setting a TEXT component property.
+- Each text write waits for a font load: `create_text`, `set_text`, `create_text_style`,
+  `update_text_style`, `apply_style_to_node` on a text, and setting a TEXT component property.
 - Figma slows them to about one a minute when its window is hidden or covered. Ask the user once to
   keep the Figma window visible during a build.
 - Put at most 4 to 6 text writes in one batch. Batches without text can be large.
@@ -41,7 +44,7 @@ say. Where the two differ, follow these notes. The most important come first.
 - A `name` passed to `create_text` is ignored, and the layer is named after its text. It takes no
   text style either.
 - Add `rename_node` when the layer name matters, and `apply_style_to_node` for the style. Or clone a
-  text that already has both (note 3).
+  styled text, and `rename_node` the copy when its name matters.
 
 ## 5. `fromNodeId` is refused inside a batch
 
