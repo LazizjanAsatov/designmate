@@ -1,0 +1,81 @@
+# Example prompts
+
+Copy these into Claude Code with the Figwright plugin running in your Figma file. All data in them is made up. Change the details to fit your work.
+
+Run prompts 1 and 2 first. Later prompts assume the design system exists in the file.
+
+### 1. Check the connection
+
+```
+Ping Figma to check the connection, then tell me the name of the open file and the pages in it.
+```
+
+### 2. Build the design system
+
+```
+Use the designmate-system skill to build the design system in this file with the violet theme. When you finish, tell me what you created.
+```
+
+Use `neutral` for the plain default theme. Running this again updates the design system instead of making a second copy.
+
+### 3. Update after a theme change
+
+```
+I edited themes/violet.tokens.json. Use the designmate-system skill to update the design system in this file from it, and tell me exactly what changed.
+```
+
+### 4. A reconciliation dashboard
+
+```
+Use the designmate-screens skill to design a desktop dashboard called "Daily reconciliation". Four KPI tiles: Matched 1,284, Unmatched 37, Pending 112, Total volume 482,930.50 USD. Below them, filters for date, status and provider, then a transactions table. Make up 10 rows with IDs, dates, amounts and a status of Matched, Pending or Failed.
+```
+
+### 5. A data table with amounts and statuses
+
+```
+Use the designmate-screens skill to design a "Payouts" page with one data table. Columns: Payout ID, Date, Recipient, Amount, Status. Make up 12 rows. Amounts must be right-aligned, in a tabular style, with the currency shown. Statuses use status pills. Add a search box and a Status filter above the table.
+```
+
+### 6. A form
+
+```
+Use the designmate-screens skill to design a "New invoice" form: customer, invoice date, due date, currency, a list of line items with description, quantity and unit price, and a total. One primary button, "Save invoice", and one secondary button, "Cancel". Show one field with an error message.
+```
+
+### 7. A report page
+
+```
+Use the designmate-screens skill to design a one-page monthly report for November: a title, a short summary sentence, three KPI tiles, a table of the top 8 merchants with volume and share, and a note at the bottom. Make up the numbers. Use the neutral theme.
+```
+
+### 8. Empty, loading and error states
+
+```
+Take the Payouts page in this file and, using the designmate-screens skill, add three more frames next to it: one empty state (no payouts yet), one loading state, and one error state with a Retry button.
+```
+
+### 9. A settings screen
+
+```
+Use the designmate-screens skill to design a "Notifications" settings screen with a left sidebar, a list of toggles for email, chat and weekly summary, and a Save button. Keep the sidebar the same as the dashboard.
+```
+
+### 10. Review an existing screen
+
+```
+Look at the selected frame in Figma. Check it against the designmate-screens checklist: alignment, spacing, hierarchy, contrast, overflow and token use. Fix what you find and tell me what you changed.
+```
+
+### 11. Turn a design into code
+
+```
+Use the figma-codegen skill to build the selected frame as a React component with Tailwind. Use the CSS variables from out/violet/tailwind-theme.css for colours and spacing instead of fixed values.
+```
+
+Make the theme files first with `node scripts/build-theme.mjs themes/violet.tokens.json --out out/violet`.
+
+### 12. Match a desktop app's colours
+
+```
+Read themes/README.md and the colour constants in this project. Make a table that maps each constant to the closest theme role, and mark any colour that has no match.
+```
