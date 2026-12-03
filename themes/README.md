@@ -3,7 +3,7 @@
 One theme file drives both Figma and code. Two themes come with Designmate:
 
 - `neutral.tokens.json`: slate greys with a blue-violet primary.
-- `violet.tokens.json`: a purple primary, with green, amber, teal and indigo accents.
+- `violet.tokens.json`: a purple primary, with green, amber, red and indigo status colours.
 
 Both are light only in v1. Both use the font Inter in Figma. The code font stack is
 `Inter, "Segoe UI", system-ui, sans-serif`.
@@ -71,10 +71,12 @@ Keep every token path. Skills and scripts rely on them. Required paths:
 | `radius.md` | `--dm-radius-md` | `RADIUS_MD` (8) | `radius/md` in `Designmate Size` |
 | `shadow.md` | `--dm-shadow-md` | `SHADOW_MD` (a CSS string) | effect style `Designmate/shadow-md` |
 | `type.body` | `--dm-type-body-size`, `-line-height`, `-weight`, `-letter-spacing` | `TYPE_BODY_SIZE`, `TYPE_BODY_LINE_HEIGHT`, `TYPE_BODY_WEIGHT`, `TYPE_BODY_LETTER_SPACING` | text style `Designmate/body` |
-| `font.family.sans` | `--dm-font-sans` | `FONT_SANS` | font Inter |
+| `font.family.sans` | `--dm-font-sans` | `FONT_SANS` (a CSS string), `FONT_SANS_FAMILIES` (a list) | font Inter |
 
 Roles drop the `role.` prefix. Python sizes are numbers in px. For `type.number`, CSS also gets
 `--dm-type-number-font-variant-numeric: tabular-nums` and Python gets `TYPE_NUMBER_TABULAR_NUMS = True`.
+`FONT_SANS_FAMILIES` lists the same fonts without the names only CSS knows, such as `system-ui`:
+`["Inter", "Segoe UI", "sans-serif"]`. matplotlib takes it as is: `plt.rcParams["font.family"] = FONT_SANS_FAMILIES`.
 
 ## Mapping to common naming styles
 

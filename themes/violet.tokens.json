@@ -1,5 +1,5 @@
 {
-  "$description": "Designmate violet theme: team purple with green, amber, teal and indigo accents. Light only.",
+  "$description": "Designmate violet theme: team purple with green, amber, red and indigo status colours. Light only.",
   "color": {
     "$type": "color",
     "neutral": {

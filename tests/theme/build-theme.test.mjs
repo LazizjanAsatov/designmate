@@ -30,6 +30,7 @@ test('toCss writes --dm- custom properties', () => {
   assert.ok(css.includes('--dm-type-body-weight: '));
   assert.ok(css.includes('--dm-type-body-letter-spacing: '));
   assert.ok(css.includes('--dm-font-sans: Inter, "Segoe UI", system-ui, sans-serif;'));
+  assert.ok(!css.includes('families'), 'the Python-only font list stays out of CSS');
 });
 
 test('toTailwind writes a Tailwind v4 @theme block', () => {
@@ -47,6 +48,24 @@ test('toPython writes constants and a TOKENS dict', () => {
   assert.ok(py.includes('SPACE_4 = 16'));
   assert.ok(py.includes('COLOR_NEUTRAL_500 = "#'));
   assert.ok(py.includes('TOKENS = {'));
+  // One CSS string, as before, and a list that matplotlib's rcParams["font.family"] takes.
+  assert.ok(py.includes('FONT_SANS = "Inter, \\"Segoe UI\\", system-ui, sans-serif"\n'));
+  assert.ok(py.includes('FONT_SANS_FAMILIES = ["Inter", "Segoe UI", "sans-serif"]\n'));
+  assert.ok(py.includes('    "FONT_SANS_FAMILIES": FONT_SANS_FAMILIES,\n'));
+});
+
+test('the Python font list leaves out names only CSS knows', () => {
+  const dir = tempDir();
+  try {
+    const data = JSON.parse(fs.readFileSync(violetPath, 'utf8'));
+    data.font.family.sans.$value = ['-apple-system', 'BlinkMacSystemFont', 'Roboto', 'ui-sans-serif', 'system-ui', 'sans-serif'];
+    const file = path.join(dir, 'custom.tokens.json');
+    fs.writeFileSync(file, JSON.stringify(data));
+    const py = toPython(loadTheme(file));
+    assert.ok(py.includes('FONT_SANS_FAMILIES = ["Roboto", "sans-serif"]\n'), py);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 function findPython() {
@@ -69,11 +88,16 @@ test('tokens.py runs and has a TOKENS dict with PRIMARY', (t) => {
     fs.writeFileSync(file, toPython(violet));
     const r = spawnSync(
       py,
-      ['-I', '-c', 'import sys, runpy; ns = runpy.run_path(sys.argv[1]); print("PRIMARY" in ns["TOKENS"], ns["SPACE_4"])', file],
+      [
+        '-I',
+        '-c',
+        'import sys, runpy; ns = runpy.run_path(sys.argv[1]); print("PRIMARY" in ns["TOKENS"], ns["SPACE_4"], ns["FONT_SANS_FAMILIES"])',
+        file,
+      ],
       { encoding: 'utf8' },
     );
     assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), 'True 16');
+    assert.equal(r.stdout.trim(), "True 16 ['Inter', 'Segoe UI', 'sans-serif']");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
