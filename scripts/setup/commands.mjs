@@ -38,7 +38,7 @@ const HOME_ENTRIES = ['mcp', 'figwright-plugin', 'install.json'];
 
 export async function main(command, { force = false, out }) {
   // node: the Node path for the MCP entry, used alike to register, compare and record it.
-  const ctx = { cfg: resolveEnv(process.env, homedir()), node: nodeCommand(process.env), out, force, lock: null };
+  const ctx = { cfg: resolveEnv(process.env, homedir()), node: nodeCommand(), out, force, lock: null };
   if (command === 'install') return install(ctx);
   if (command === 'check') return check(ctx);
   if (command === 'uninstall') return uninstall(ctx);

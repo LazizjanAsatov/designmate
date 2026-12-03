@@ -4,7 +4,7 @@
 // Keep this file free of newer Node syntax and APIs: setup.mjs loads it before the version
 // check, so an old Node still gets a clear message instead of a crash.
 import { spawn } from 'node:child_process';
-import { accessSync, constants, realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, realpathSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -113,21 +113,23 @@ export function findCommand(command, env = process.env) {
   return null;
 }
 
-function sameRealPath(a, b) {
-  try {
-    const [left, right] = [realpathSync.native(a), realpathSync.native(b)];
-    return isWindows ? left.toLowerCase() === right.toLowerCase() : left === right;
-  } catch {
-    return false;
-  }
-}
+// Homebrew's Node: <prefix>/Cellar/<formula>/<version>/bin/node, a folder `brew upgrade` removes.
+const HOMEBREW_NODE = /^(.+)\/Cellar\/([^/]+)\/[^/]+\/bin\/node$/;
 
-// The Node that Claude Code runs the MCP server with: `node` from PATH when it is this same Node,
-// because a link such as Homebrew's /opt/homebrew/bin/node keeps working after a Node upgrade.
-// Otherwise this Node's own path.
-export function nodeCommand(env = process.env) {
-  const onPath = findCommand('node', env);
-  return onPath && sameRealPath(onPath, process.execPath) ? onPath : process.execPath;
+// The Node that Claude Code runs the MCP server with: this Node's own path. The one exception is
+// Homebrew, whose <prefix>/opt/<formula> link follows `brew upgrade`: its bin/node is used when it
+// exists and leads to this same Node. Never `node` from PATH: version switchers (nvm-windows, fnm)
+// put links there that later lead to another Node or disappear.
+// `exists` and `realpath` can be replaced, so tests can check the Homebrew rule on any machine.
+export function nodeCommand({ execPath = process.execPath, exists = existsSync, realpath = realpathSync.native } = {}) {
+  const match = HOMEBREW_NODE.exec(execPath);
+  if (!match) return execPath;
+  const optNode = `${match[1]}/opt/${match[2]}/bin/node`;
+  try {
+    return exists(optNode) && realpath(optNode) === realpath(execPath) ? optNode : execPath;
+  } catch {
+    return execPath; // a path that cannot be resolved is not used
+  }
 }
 
 // One command line for cmd.exe with every part in double quotes. Parts with " or % (or a line

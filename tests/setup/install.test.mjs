@@ -12,7 +12,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { basename, delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { nodeCommand } from '../../scripts/setup/env.mjs';
 import { lines, makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
 
 const NPX_ENTRY = { command: 'npx', args: ['-y', '@figwright/mcp@latest'] };
@@ -21,8 +22,8 @@ const PROXY_LINE =
 const isAdd = (call) => call[0] === 'mcp' && call[1] === 'add';
 const isRemove = (call) => call[0] === 'mcp' && call[1] === 'remove';
 
-// The registered Node must be this same Node. Compared by real path, because setup registers a
-// stable link to it when PATH has one (such as Homebrew's /opt/homebrew/bin/node).
+// The registered Node must be this same Node. Compared by real path, because for a Homebrew Node
+// setup registers the stable link to it (<prefix>/opt/<formula>/bin/node).
 function assertThisNode(command) {
   assert.equal(realpathSync.native(command), realpathSync.native(process.execPath), command);
 }
@@ -180,26 +181,25 @@ test('paths with spaces survive', async (t) => {
   assert.ok(existsSync(sb.entry));
 });
 
-test('the MCP entry runs node from PATH only when it is this same Node', async (t) => {
+test('the MCP entry ignores node links on PATH', async (t) => {
   const sb = makeSandbox();
-  // A link to this Node's folder, first on PATH, like Homebrew's /opt/homebrew/bin/node: a path
-  // that keeps working after a Node upgrade. On Windows it is a junction, which needs no admin.
-  const stable = join(sb.root, 'stable-node');
-  symlinkSync(dirname(process.execPath), stable, 'junction');
+  // A link to this Node's folder, first on PATH, like nvm-windows' C:\Program Files\nodejs or an
+  // fnm multishell folder. Such links later lead to another Node or disappear, so setup must not
+  // register them. On Windows it is a junction, which needs no admin.
+  const linked = join(sb.root, 'linked-node');
+  symlinkSync(dirname(process.execPath), linked, 'junction');
   t.after(() => {
-    unlinkSync(stable); // the link only, before the sandbox folder is removed
+    unlinkSync(linked); // the link only, before the sandbox folder is removed
     sb.cleanup();
   });
-  const node = join(stable, basename(process.execPath));
   const pathKey = Object.keys(sb.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
-  const firstOnPath = (dir) => ({ [pathKey]: `${dir}${delimiter}${sb.env[pathKey] || ''}` });
-  const env = firstOnPath(stable);
+  const env = { [pathKey]: `${linked}${delimiter}${sb.env[pathKey] || ''}` };
 
   const first = await sb.run(['install'], env);
   assert.equal(first.code, 0, first.stdout);
   const entry = sb.readClaudeJson().mcpServers.figwright;
-  assert.deepEqual([entry.command, ...entry.args], [node, sb.entry]);
-  assert.equal(JSON.parse(readFileSync(join(sb.paths.home, 'install.json'), 'utf8')).node, node);
+  assert.deepEqual([entry.command, ...entry.args], [nodeCommand(), sb.entry]);
+  assert.equal(JSON.parse(readFileSync(join(sb.paths.home, 'install.json'), 'utf8')).node, nodeCommand());
 
   // Install and check compare with that same path.
   const second = await sb.run(['install'], env);
@@ -207,15 +207,58 @@ test('the MCP entry runs node from PATH only when it is this same Node', async (
   assert.equal(sb.claudeCalls().filter(isAdd).length, 1, 'the entry is not registered again');
   const check = await sb.run(['check'], env);
   assert.equal(check.code, 0, check.stdout);
+});
 
-  // A different `node` first on PATH (a stand-in that never runs) is not used.
-  const other = join(sb.root, 'other-node');
-  mkdirSync(other);
-  const isWindows = process.platform === 'win32';
-  writeFileSync(join(other, isWindows ? 'node.cmd' : 'node'), isWindows ? '@echo off\r\n' : '#!/bin/sh\n', { mode: 0o755 });
-  const third = await sb.run(['install'], firstOnPath(other));
-  assert.equal(third.code, 0, third.stdout);
-  assert.equal(sb.readClaudeJson().mcpServers.figwright.command, process.execPath);
+// nodeCommand() with a pretend file system, so the Homebrew rule is tested on any machine.
+const CELLAR_NODE = '/opt/homebrew/Cellar/node/24.15.0/bin/node';
+const OPT_NODE = '/opt/homebrew/opt/node/bin/node';
+
+test('a Homebrew Node is registered by its stable opt path', () => {
+  // Homebrew keeps <prefix>/opt/<formula> pointing at the current version across `brew upgrade`.
+  const cases = [
+    [CELLAR_NODE, OPT_NODE],
+    ['/usr/local/Cellar/node@22/22.12.0/bin/node', '/usr/local/opt/node@22/bin/node'],
+    ['/home/linuxbrew/.linuxbrew/Cellar/node/24.15.0_1/bin/node', '/home/linuxbrew/.linuxbrew/opt/node/bin/node'],
+  ];
+  for (const [execPath, opt] of cases) {
+    const realpath = (path) => (path === opt ? execPath : path);
+    assert.equal(nodeCommand({ execPath, exists: (path) => path === opt, realpath }), opt, execPath);
+  }
+});
+
+test('a Homebrew Node keeps its own path unless the opt path exists and leads to it', () => {
+  const missing = nodeCommand({ execPath: CELLAR_NODE, exists: () => false, realpath: () => CELLAR_NODE });
+  assert.equal(missing, CELLAR_NODE, 'the opt path is missing');
+  const newer = '/opt/homebrew/Cellar/node/25.0.0/bin/node';
+  const elsewhere = nodeCommand({
+    execPath: CELLAR_NODE,
+    exists: () => true,
+    realpath: (path) => (path === OPT_NODE ? newer : path),
+  });
+  assert.equal(elsewhere, CELLAR_NODE, 'the opt path leads to another version');
+  const unreadable = nodeCommand({
+    execPath: CELLAR_NODE,
+    exists: () => true,
+    realpath: () => {
+      throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+    },
+  });
+  assert.equal(unreadable, CELLAR_NODE, 'the opt path cannot be resolved');
+});
+
+test('other Node installs keep their own path', () => {
+  // Every lookup would succeed here: only a Homebrew Cellar path is ever swapped.
+  for (const execPath of [
+    'C:\\Program Files\\nodejs\\node.exe', // the Windows installer, or nvm-windows' link
+    'C:\\nvm4w\\nodejs\\node.exe', // nvm-windows' newer link
+    'C:\\Users\\me\\AppData\\Local\\nvm\\v22.12.0\\node.exe', // an nvm-windows version folder
+    'C:\\Users\\me\\AppData\\Local\\fnm_multishells\\4242_1764000000000\\node.exe', // fnm on Windows
+    '/Users/me/.local/state/fnm_multishells/4242_1764000000000/bin/node', // fnm on macOS
+    '/Users/me/.nvm/versions/node/v22.12.0/bin/node', // nvm
+    '/usr/local/bin/node', // the macOS installer
+  ]) {
+    assert.equal(nodeCommand({ execPath, exists: () => true, realpath: () => execPath }), execPath, execPath);
+  }
 });
 
 test('existing different skill is backed up', async (t) => {
