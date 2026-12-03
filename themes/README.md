@@ -18,7 +18,8 @@ A group can set `$type` once for everything inside it.
 - Every size is a string with a unit, always `px`: `"16px"`. This covers space, radius, font size,
   line height, letter spacing and shadow offsets. Font weight is a plain number.
 - `type.*` tokens are `typography` composites: `fontFamily`, `fontSize`, `fontWeight`,
-  `lineHeight`, `letterSpacing`. `type.number` also has `"$extensions": { "designmate": { "tabularNums": true } }`.
+  `lineHeight`, `letterSpacing`. `type.number` and `type.kpi` also have
+  `"$extensions": { "designmate": { "tabularNums": true } }`.
 - `shadow.*` tokens are lists of layers: `color`, `offsetX`, `offsetY`, `blur`, `spread`.
 
 ## Make your own theme
@@ -76,6 +77,7 @@ Keep every token path. Skills and scripts rely on them. Required paths:
 
 Roles drop the `role.` prefix. Python sizes are numbers in px. For `type.number`, CSS also gets
 `--dm-type-number-font-variant-numeric: tabular-nums` and Python gets `TYPE_NUMBER_TABULAR_NUMS = True`.
+`type.kpi` gets the same: `--dm-type-kpi-font-variant-numeric` and `TYPE_KPI_TABULAR_NUMS`.
 `FONT_SANS_FAMILIES` lists the same fonts without the names only CSS knows, such as `system-ui`:
 `["Inter", "Segoe UI", "sans-serif"]`. matplotlib takes it as is: `plt.rcParams["font.family"] = FONT_SANS_FAMILIES`.
 

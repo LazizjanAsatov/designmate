@@ -79,3 +79,11 @@ say. Where the two differ, follow these notes. The most important come first.
   place lands one place early.
 - To sort children, move each one to its final index in order, from 0 upward. Each move is then
   towards the front, which is exact.
+
+## 10. Never rely on the publishing default
+
+- The description of `create_variable_collection` says a new collection starts hidden from
+  publishing. But in the field test, a call without the flag answered
+  `hiddenFromPublishing: false`.
+- So pass `hiddenFromPublishing` on every call, and check the answer. If it shows a different value,
+  set it with `update_variable_collection`.

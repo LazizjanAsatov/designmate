@@ -84,7 +84,7 @@ If the theme changed a colour, only variable values change, and all components a
 - `ping`, `list_files`, `use_file` to check and claim the connection.
 - `get_fonts`, `get_pages`, `get_variable_defs`, `get_styles`, `get_local_components` to read the file.
 - `add_page`, `navigate_to_page`, `create_section` for the page and its sections.
-- `create_variable_collection`, `create_variable`, `set_variable_value`, `update_variable`, `rename_variable`, `set_variable_code_syntax` for the tokens.
+- `create_variable_collection`, `update_variable_collection`, `create_variable`, `set_variable_value`, `update_variable`, `rename_variable`, `set_variable_code_syntax` for the tokens.
 - `create_text_style`, `update_text_style`, `create_effect_style`, `update_effect_style` for the styles.
 - `create_component`, `combine_as_variants` (first build only), `clone_node`, `rename_node`, `reparent_nodes`, `add_component_property`, `bind_component_property`, `set_component_documentation` for components.
 - `create_frame`, `create_text`, `set_text`, `create_vector`, `set_auto_layout`, `set_layout_props`, `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node`, `create_instance`, `set_instance_properties`, `reorder_nodes` for building.

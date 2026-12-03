@@ -24,8 +24,8 @@ and the generated CSS agree.
 - A shadow token is an array of layers. Each layer has `color`, `offsetX`, `offsetY`, `blur` and
   `spread`, as px strings. `shadow.md` has 2 layers. Use every layer.
 - The token `font.family.sans` is a list. Figma uses the first entry, which is Inter.
-- The type token `number` carries an extension flag for tabular numbers. Figma cannot set that
-  (see the limits in SKILL.md). The type token `kpi` carries a `$description`.
+- The type tokens `number` and `kpi` carry an extension flag for tabular numbers. Figma cannot set
+  that (see the limits in SKILL.md). `kpi` also carries a `$description`.
 - If a token that this skill needs is missing from the theme, stop and name it. Do not invent a value.
   One exception: a theme made before `type.kpi` existed has no `kpi` (see Text styles).
 
@@ -50,10 +50,6 @@ the scale variable with that path. Do not copy the hex into it. When the theme g
 that hex as the role's value. In the shipped themes, `success`, `warning`, `danger` and `info` and
 their `-soft` pairs are hex.
 
-New collections are published by default: `create_variable_collection` answers
-`hiddenFromPublishing: false`. If the user does not want the tokens in a library, pass
-`hiddenFromPublishing: true` when creating the collection.
-
 ## Collection 2: Designmate Size
 
 One mode. Variable type FLOAT.
@@ -62,6 +58,14 @@ One mode. Variable type FLOAT.
 | --- | --- | --- |
 | `space/0`, `space/1`, `space/2`, `space/3`, `space/4`, `space/5`, `space/6`, `space/8`, `space/10`, `space/12`, `space/16` | 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 | `GAP`, `WIDTH_HEIGHT` |
 | `radius/sm`, `radius/md`, `radius/lg`, `radius/xl`, `radius/full` | the theme's px value (`full` is a large number such as 9999) | `CORNER_RADIUS` |
+
+## Publishing
+
+Every `create_variable_collection` call passes `hiddenFromPublishing` explicitly: `true`, unless the
+user says they will publish the file as a library (then `false`). Then check the answer. If its
+`hiddenFromPublishing` differs from the value sent, set it with `update_variable_collection`. The
+reason: the tool's description says new collections start hidden, but in the field test it
+answered `false` when the flag was left out.
 
 ## Code syntax (WEB)
 

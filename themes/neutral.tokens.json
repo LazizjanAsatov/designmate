@@ -254,7 +254,12 @@
         "lineHeight": "32px",
         "letterSpacing": "0px"
       },
-      "$description": "KPI figures. Use with tabular figures."
+      "$description": "KPI figures. Use with tabular figures.",
+      "$extensions": {
+        "designmate": {
+          "tabularNums": true
+        }
+      }
     }
   },
   "space": {

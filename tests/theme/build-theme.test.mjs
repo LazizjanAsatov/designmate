@@ -54,6 +54,16 @@ test('toPython writes constants and a TOKENS dict', () => {
   assert.ok(py.includes('    "FONT_SANS_FAMILIES": FONT_SANS_FAMILIES,\n'));
 });
 
+// type.number and type.kpi carry the tabularNums flag, so code gets tabular figures for both.
+test('toCss and toPython set tabular figures for number and kpi', () => {
+  const css = toCss(violet);
+  const py = toPython(violet);
+  for (const t of ['number', 'kpi']) {
+    assert.ok(css.includes(`--dm-type-${t}-font-variant-numeric: tabular-nums;`), `CSS lacks it for ${t}`);
+    assert.ok(py.includes(`TYPE_${t.toUpperCase()}_TABULAR_NUMS = True\n`), `Python lacks it for ${t}`);
+  }
+});
+
 test('the Python font list leaves out names only CSS knows', () => {
   const dir = tempDir();
   try {

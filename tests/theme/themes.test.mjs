@@ -76,8 +76,13 @@ for (const name of ['neutral', 'violet']) {
     assert.deepEqual(px, ['0px', '4px', '8px', '12px', '16px', '20px', '24px', '32px', '40px', '48px', '64px']);
   });
 
-  test(`${name}: number type uses tabular numbers`, () => {
-    assert.equal(theme.tokens.get('type.number').extensions?.designmate?.tabularNums, true);
+  // Amounts in tables (number) and KPI figures (kpi) line up only with tabular figures.
+  test(`${name}: only the number and kpi types use tabular numbers`, () => {
+    const tabular = [...theme.tokens]
+      .filter(([p, tok]) => p.startsWith('type.') && tok.extensions?.designmate?.tabularNums === true)
+      .map(([p]) => p)
+      .sort();
+    assert.deepEqual(tabular, ['type.kpi', 'type.number']);
   });
 
   // designmate-screens allows no text under 12 px, so no text style may start below it.
