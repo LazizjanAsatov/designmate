@@ -9,7 +9,7 @@
 //   user/      where setup installs to
 // Every DESIGNMATE_* override points into the sandbox, so tests never touch the real
 // ~/.claude, ~/.claude.json or ~/.designmate, never run the real claude or npm, and never
-// use the network.
+// use the network. Proxy settings are left out too, so no run depends on this machine's network.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -237,6 +237,7 @@ function buildSandbox(root, { folder = 'sandbox' }) {
     figmaApp,
     home: join(user, '.designmate'),
     skills: join(user, '.claude', 'skills'),
+    backups: join(user, '.claude', 'designmate-skill-backups'),
     claudeJson: join(user, '.claude.json'),
     claudeLog: join(base, 'claude.log'),
     npmLog: join(base, 'npm.log'),
@@ -244,8 +245,7 @@ function buildSandbox(root, { folder = 'sandbox' }) {
 
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
-    const upper = key.toUpperCase();
-    if (!upper.startsWith('DESIGNMATE_') && upper !== 'CLAUDE_CONFIG_DIR') env[key] = value;
+    if (!/^(DESIGNMATE_.*|CLAUDE_CONFIG_DIR|HTTPS?_PROXY|NODE_USE_ENV_PROXY)$/.test(key.toUpperCase())) env[key] = value;
   }
   Object.assign(env, {
     DESIGNMATE_HOME: paths.home,

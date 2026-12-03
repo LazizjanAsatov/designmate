@@ -4,13 +4,15 @@
 // Keep this file free of newer Node syntax and APIs: setup.mjs loads it before the version
 // check, so an old Node still gets a clear message instead of a crash.
 import { spawn } from 'node:child_process';
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const NODE_RANGE = '^20.19.0 || >=22.12.0';
 export const NETWORK_HINT =
   'If your company network blocks it, ask IT to allow github.com, *.githubusercontent.com and registry.npmjs.org.';
+export const PROXY_HINT =
+  'A proxy is set. Recent Node versions use it only when NODE_USE_ENV_PROXY=1 is set too: set it and run setup again.';
 
 // The repo root is the parent of scripts/, found from this file's own location.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -42,6 +44,13 @@ function getVar(env, name) {
   if (!isWindows) return null;
   const key = Object.keys(env).find((candidate) => candidate.toUpperCase() === name.toUpperCase());
   return key && env[key] ? env[key] : null;
+}
+
+// Advice under a failed download. Node's fetch ignores HTTPS_PROXY and HTTP_PROXY unless
+// NODE_USE_ENV_PROXY=1 is set too, so say so when a proxy is set without it.
+export function downloadHints(env = process.env) {
+  const proxySet = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'].some((name) => getVar(env, name));
+  return proxySet && !getVar(env, 'NODE_USE_ENV_PROXY') ? [NETWORK_HINT, PROXY_HINT] : [NETWORK_HINT];
 }
 
 export function resolveEnv(env, homedir) {
@@ -102,6 +111,23 @@ export function findCommand(command, env = process.env) {
     for (const file of candidates(base)) if (isRunnable(file)) return file;
   }
   return null;
+}
+
+function sameRealPath(a, b) {
+  try {
+    const [left, right] = [realpathSync.native(a), realpathSync.native(b)];
+    return isWindows ? left.toLowerCase() === right.toLowerCase() : left === right;
+  } catch {
+    return false;
+  }
+}
+
+// The Node that Claude Code runs the MCP server with: `node` from PATH when it is this same Node,
+// because a link such as Homebrew's /opt/homebrew/bin/node keeps working after a Node upgrade.
+// Otherwise this Node's own path.
+export function nodeCommand(env = process.env) {
+  const onPath = findCommand('node', env);
+  return onPath && sameRealPath(onPath, process.execPath) ? onPath : process.execPath;
 }
 
 // One command line for cmd.exe with every part in double quotes. Parts with " or % (or a line

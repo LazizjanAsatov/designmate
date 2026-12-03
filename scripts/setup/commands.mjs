@@ -1,7 +1,7 @@
 // The three commands. Each returns its exit code: 0 success, 1 error, 2 check found problems.
 import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { exists, loadLock, removePath, removeTemps, sha256FileOrNull } from './artifacts.mjs';
 import {
   claudeInstallHints,
@@ -11,9 +11,10 @@ import {
   removeMcpEntry,
   sameEntry,
 } from './claude.mjs';
-import { SetupError, findCommand, resolveEnv } from './env.mjs';
+import { SetupError, findCommand, nodeCommand, resolveEnv } from './env.mjs';
 import {
   SKILLS,
+  backupRoot,
   figmaMissing,
   installPlugin,
   installRuntime,
@@ -36,7 +37,8 @@ import {
 const HOME_ENTRIES = ['mcp', 'figwright-plugin', 'install.json'];
 
 export async function main(command, { force = false, out }) {
-  const ctx = { cfg: resolveEnv(process.env, homedir()), out, force, lock: null };
+  // node: the Node path for the MCP entry, used alike to register, compare and record it.
+  const ctx = { cfg: resolveEnv(process.env, homedir()), node: nodeCommand(process.env), out, force, lock: null };
   if (command === 'install') return install(ctx);
   if (command === 'check') return check(ctx);
   if (command === 'uninstall') return uninstall(ctx);
@@ -57,8 +59,14 @@ async function install(ctx) {
   return 0;
 }
 
+// Designmate's entry whose Node is gone, such as after a Node upgrade removed a versioned path.
+async function nodeGone(entry, cfg) {
+  return entryPointsInto(entry, cfg.home) && Boolean(entry.command) && isAbsolute(entry.command)
+    && !(await exists(entry.command));
+}
+
 // Reports each piece as [ok], [missing] or [wrong]. Changes nothing.
-async function check({ cfg, out }) {
+async function check({ cfg, node, out }) {
   const lock = await loadLock(cfg.lockPath);
   const { version } = lock.figwright;
   const where = layout(cfg, version);
@@ -95,11 +103,18 @@ async function check({ cfg, out }) {
     if (state.same) out.ok(`Skill ${spec.name}: ${dir}`);
   }
 
-  const expected = { command: process.execPath, args: [where.entry] };
+  const expected = { command: node, args: [where.entry] };
   const entry = await readMcpEntry(cfg.claudeJson);
   if (!entry) missing(`The 'figwright' MCP server entry in ${cfg.claudeJson}`);
   else if (sameEntry(entry, expected)) out.ok(`The 'figwright' MCP server entry: ${describeEntry(entry)}`);
-  else wrong(`The 'figwright' MCP server entry runs: ${describeEntry(entry)}`, `Setup registers: ${describeEntry(expected)}`);
+  else if (await nodeGone(entry, cfg)) {
+    wrong(
+      `The 'figwright' MCP server entry runs a Node that no longer exists: ${entry.command}`,
+      'Run setup again to register the Node you have now.',
+    );
+  } else {
+    wrong(`The 'figwright' MCP server entry runs: ${describeEntry(entry)}`, `Setup registers: ${describeEntry(expected)}`);
+  }
 
   if (!(await exists(where.record))) missing(`Install record: ${where.record}`);
   else if (await readInstallRecord(cfg)) out.ok(`Install record: ${where.record}`);
@@ -188,6 +203,8 @@ async function removeSkills(ctx) {
       out.done(`Removed skill ${name}: ${dir}`);
     }
   }
+  const backups = backupRoot(cfg);
+  if (await exists(backups)) out.skip(`Skill backups stay where they are: ${backups}`);
 }
 
 async function removeHome({ cfg, out }) {

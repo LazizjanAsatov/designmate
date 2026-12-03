@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { NETWORK_HINT, SetupError, outputTail, runCommand, systemTar } from './env.mjs';
+import { SetupError, downloadHints, outputTail, runCommand, systemTar } from './env.mjs';
 
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -197,7 +197,7 @@ function downloadError(url, error) {
   const reason = error.name === 'TimeoutError'
     ? 'it timed out'
     : (error.cause && (error.cause.code || error.cause.message)) || error.message;
-  return new SetupError(`Could not download ${url}: ${reason}.`, NETWORK_HINT);
+  return new SetupError(`Could not download ${url}: ${reason}.`, ...downloadHints());
 }
 
 // Downloads `url` (following redirects) to `to`, refusing more bytes than the lock expects.
@@ -208,7 +208,7 @@ async function download(url, maxBytes, to) {
   } catch (error) {
     throw downloadError(url, error);
   }
-  if (!response.ok) throw new SetupError(`Could not download ${url}: HTTP ${response.status}.`, NETWORK_HINT);
+  if (!response.ok) throw new SetupError(`Could not download ${url}: HTTP ${response.status}.`, ...downloadHints());
   const chunks = [];
   let size = 0;
   try {

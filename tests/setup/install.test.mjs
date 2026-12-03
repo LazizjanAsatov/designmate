@@ -1,13 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join } from 'node:path';
-import { makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
+import { basename, delimiter, dirname, join } from 'node:path';
+import { lines, makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
 
 const NPX_ENTRY = { command: 'npx', args: ['-y', '@figwright/mcp@latest'] };
+const PROXY_LINE =
+  'A proxy is set. Recent Node versions use it only when NODE_USE_ENV_PROXY=1 is set too: set it and run setup again.';
 const isAdd = (call) => call[0] === 'mcp' && call[1] === 'add';
 const isRemove = (call) => call[0] === 'mcp' && call[1] === 'remove';
+
+// The registered Node must be this same Node. Compared by real path, because setup registers a
+// stable link to it when PATH has one (such as Homebrew's /opt/homebrew/bin/node).
+function assertThisNode(command) {
+  assert.equal(realpathSync.native(command), realpathSync.native(process.execPath), command);
+}
 
 function sandbox(t, options) {
   const sb = makeSandbox(options);
@@ -59,9 +77,10 @@ test('fresh install', async (t) => {
   assert.ok(existsSync(join(sb.paths.skills, 'designmate-system', 'references', 'variables.md')));
   assert.ok(!existsSync(join(sb.paths.skills, 'designmate-system', 'themes', 'README.md')));
 
-  assert.deepEqual(sb.claudeCalls().at(-1), [
-    'mcp', 'add', '--scope', 'user', 'figwright', '--', process.execPath, sb.entry,
-  ]);
+  const add = sb.claudeCalls().at(-1);
+  assert.deepEqual(add.slice(0, 6), ['mcp', 'add', '--scope', 'user', 'figwright', '--']);
+  assert.deepEqual(add.slice(7), [sb.entry]);
+  assertThisNode(add[6]);
   assert.deepEqual(sb.npmCalls().map((call) => call.args), [
     ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
   ]);
@@ -70,7 +89,7 @@ test('fresh install', async (t) => {
   assert.deepEqual([...record.skills].sort(), [...SKILLS].sort());
   assert.equal(record.schema, 1);
   assert.equal(record.figwright, VERSION);
-  assert.equal(record.node, process.execPath);
+  assert.equal(record.node, add[6], 'install.json names the registered Node');
   assert.equal(record.entry, sb.entry);
   assert.ok(!Number.isNaN(Date.parse(record.installedAt)));
 
@@ -85,7 +104,7 @@ test('install twice is idempotent', async (t) => {
   assert.match(second.stdout, /\[skip\].*figwright/);
   assert.equal(sb.claudeCalls().filter(isAdd).length, 1);
   assert.equal(sb.npmCalls().length, 1, 'the installed MCP server is reused');
-  assert.deepEqual(readdirSync(sb.paths.skills).filter((name) => name.includes('.backup-')), []);
+  assert.ok(!existsSync(sb.paths.backups), 'no skill was backed up');
 });
 
 test('corrupted zip fails cleanly', async (t) => {
@@ -130,7 +149,8 @@ test('--force replaces it', async (t) => {
   assert.deepEqual(calls.map((call) => call[1]), ['remove', 'add']);
   assert.deepEqual(calls[0], ['mcp', 'remove', 'figwright', '--scope', 'user']);
   const entry = sb.readClaudeJson().mcpServers.figwright;
-  assert.deepEqual([entry.command, ...entry.args], [process.execPath, sb.entry]);
+  assert.deepEqual(entry.args, [sb.entry]);
+  assertThisNode(entry.command);
 });
 
 test('own older entry is updated without --force', async (t) => {
@@ -153,10 +173,49 @@ test('paths with spaces survive', async (t) => {
 
   const add = sb.claudeCalls().find(isAdd);
   assert.ok(add.includes(sb.entry), `entry path is one argument: ${JSON.stringify(add)}`);
-  assert.deepEqual(add.slice(-2), [process.execPath, sb.entry]);
+  assert.equal(add.at(-1), sb.entry);
+  assertThisNode(add.at(-2));
   const entry = sb.readClaudeJson().mcpServers.figwright;
-  assert.deepEqual([entry.command, ...entry.args], [process.execPath, sb.entry]);
+  assert.deepEqual([entry.command, ...entry.args], add.slice(-2));
   assert.ok(existsSync(sb.entry));
+});
+
+test('the MCP entry runs node from PATH only when it is this same Node', async (t) => {
+  const sb = makeSandbox();
+  // A link to this Node's folder, first on PATH, like Homebrew's /opt/homebrew/bin/node: a path
+  // that keeps working after a Node upgrade. On Windows it is a junction, which needs no admin.
+  const stable = join(sb.root, 'stable-node');
+  symlinkSync(dirname(process.execPath), stable, 'junction');
+  t.after(() => {
+    unlinkSync(stable); // the link only, before the sandbox folder is removed
+    sb.cleanup();
+  });
+  const node = join(stable, basename(process.execPath));
+  const pathKey = Object.keys(sb.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
+  const firstOnPath = (dir) => ({ [pathKey]: `${dir}${delimiter}${sb.env[pathKey] || ''}` });
+  const env = firstOnPath(stable);
+
+  const first = await sb.run(['install'], env);
+  assert.equal(first.code, 0, first.stdout);
+  const entry = sb.readClaudeJson().mcpServers.figwright;
+  assert.deepEqual([entry.command, ...entry.args], [node, sb.entry]);
+  assert.equal(JSON.parse(readFileSync(join(sb.paths.home, 'install.json'), 'utf8')).node, node);
+
+  // Install and check compare with that same path.
+  const second = await sb.run(['install'], env);
+  assert.equal(second.code, 0, second.stdout);
+  assert.equal(sb.claudeCalls().filter(isAdd).length, 1, 'the entry is not registered again');
+  const check = await sb.run(['check'], env);
+  assert.equal(check.code, 0, check.stdout);
+
+  // A different `node` first on PATH (a stand-in that never runs) is not used.
+  const other = join(sb.root, 'other-node');
+  mkdirSync(other);
+  const isWindows = process.platform === 'win32';
+  writeFileSync(join(other, isWindows ? 'node.cmd' : 'node'), isWindows ? '@echo off\r\n' : '#!/bin/sh\n', { mode: 0o755 });
+  const third = await sb.run(['install'], firstOnPath(other));
+  assert.equal(third.code, 0, third.stdout);
+  assert.equal(sb.readClaudeJson().mcpServers.figwright.command, process.execPath);
 });
 
 test('existing different skill is backed up', async (t) => {
@@ -167,10 +226,15 @@ test('existing different skill is backed up', async (t) => {
 
   const { code, stdout } = await sb.run(['install']);
   assert.equal(code, 0, stdout);
-  const backups = readdirSync(sb.paths.skills).filter((name) => /^figma-build\.backup-\d{14}$/.test(name));
-  assert.equal(backups.length, 1, readdirSync(sb.paths.skills).join(', '));
-  assert.equal(readFileSync(join(sb.paths.skills, backups[0], 'SKILL.md'), 'utf8'), 'my own figma-build skill\n');
+  // Outside the skills folder, because Claude Code loads every skill folder in it.
+  const backups = readdirOrEmpty(sb.paths.backups);
+  assert.equal(backups.length, 1, backups.join(', '));
+  assert.match(backups[0], /^figma-build-\d{14}$/);
+  const backup = join(sb.paths.backups, backups[0]);
+  assert.equal(readFileSync(join(backup, 'SKILL.md'), 'utf8'), 'my own figma-build skill\n');
+  assert.deepEqual(readdirSync(sb.paths.skills).filter((name) => name.includes('.backup-')), []);
   assert.match(stdout, /^\[warn\]/m);
+  assert.ok(stdout.includes(backup), `the warning names the backup: ${stdout}`);
   assert.equal(
     readFileSync(mine, 'utf8'),
     readFileSync(join(sb.paths.offline, 'files', 'skills', 'figma-build', 'SKILL.md'), 'utf8'),
@@ -228,6 +292,36 @@ test('download failure is explained', async (t) => {
   assert.ok(stdout.includes(lock.figwright.plugin.url), stdout);
   assert.match(stdout, /ask IT to allow github\.com, \*\.githubusercontent\.com and registry\.npmjs\.org/);
   assert.deepEqual(readdirOrEmpty(join(sb.paths.home, 'figwright-plugin')), []);
+});
+
+test('download failure with a proxy set explains NODE_USE_ENV_PROXY', async (t) => {
+  const sb = sandbox(t);
+  // A closed local port: the download fails at once, with no outside network.
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  const lock = JSON.parse(readFileSync(sb.paths.lock, 'utf8'));
+  lock.figwright.plugin.url = `http://127.0.0.1:${port}/figwright-plugin-v${VERSION}.zip`;
+  writeFileSync(sb.paths.lock, JSON.stringify(lock, null, 2));
+  const online = { DESIGNMATE_OFFLINE_DIR: undefined };
+  const proxy = `http://127.0.0.1:${port}`;
+
+  const direct = await sb.run(['install'], online);
+  assert.equal(direct.code, 1, direct.stdout);
+  assert.match(direct.stdout, /ask IT to allow/);
+  assert.doesNotMatch(direct.stdout, /NODE_USE_ENV_PROXY/, 'no proxy variable, no proxy line');
+
+  const proxied = await sb.run(['install'], { ...online, HTTPS_PROXY: proxy });
+  assert.equal(proxied.code, 1, proxied.stdout);
+  const out = lines(proxied.stdout);
+  const it = out.findIndex((line) => line.includes('ask IT to allow'));
+  assert.ok(it > 0, proxied.stdout);
+  assert.equal((out[it + 1] || '').trim(), PROXY_LINE, 'the proxy line comes right after the IT line');
+
+  const enabled = await sb.run(['install'], { ...online, HTTPS_PROXY: proxy, NODE_USE_ENV_PROXY: '1' });
+  assert.equal(enabled.code, 1, enabled.stdout);
+  assert.doesNotMatch(enabled.stdout, /NODE_USE_ENV_PROXY/, 'already set, so no proxy line');
 });
 
 test('node version gate', async () => {

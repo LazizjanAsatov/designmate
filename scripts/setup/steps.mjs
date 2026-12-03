@@ -52,6 +52,10 @@ export function layout(cfg, version) {
 
 export const skillDir = (cfg, name) => join(cfg.skillsDir, name);
 
+// Backups of skills Designmate replaced. Outside the skills folder, because Claude Code loads
+// every skill folder in it. Uninstall leaves this folder alone.
+export const backupRoot = (cfg) => join(dirname(cfg.skillsDir), 'designmate-skill-backups');
+
 export function figmaMissing(cfg) {
   return [
     `Figma desktop was not found at ${cfg.figmaApp}.`,
@@ -300,16 +304,19 @@ function timestamp(date) {
     + `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-async function backupDir(dir) {
+// Moves a skill folder to <backups>/<name>-<yyyymmddHHMMSS> and returns that path.
+async function backupSkill(cfg, name) {
+  const root = backupRoot(cfg);
   const stamp = timestamp(new Date());
-  let backup = `${dir}.backup-${stamp}`;
-  for (let n = 2; await exists(backup); n += 1) backup = `${dir}.backup-${stamp}-${n}`;
-  await renameWithRetry(dir, backup);
+  let backup = join(root, `${name}-${stamp}`);
+  for (let n = 2; await exists(backup); n += 1) backup = join(root, `${name}-${stamp}-${n}`);
+  await mkdir(root, { recursive: true });
+  await renameWithRetry(skillDir(cfg, name), backup);
   return backup;
 }
 
 // The four skills. Same files: skip. Different and installed by Designmate: replace.
-// Different and not Designmate's: back it up next to it first.
+// Different and not Designmate's: move it to the backups folder first.
 export async function installSkills(ctx, specs) {
   const { cfg, lock, out } = ctx;
   const record = await readInstallRecord(cfg);
@@ -334,7 +341,7 @@ export async function installSkills(ctx, specs) {
           await copyFile(file.from || join(staging, ...file.lockPath.split('/')), target);
         }
         if (state.exists && !ours) {
-          const backup = await backupDir(dir);
+          const backup = await backupSkill(cfg, spec.name);
           out.warn(`${dir} was different from the copy Designmate installs.`, `Your copy was moved to ${backup}`);
         }
         await replaceDir(temp, dir);
@@ -348,10 +355,11 @@ export async function installSkills(ctx, specs) {
   }
 }
 
-// The user-scope 'figwright' MCP entry, written only through the claude CLI.
+// The user-scope 'figwright' MCP entry, written only through the claude CLI. Its command is
+// ctx.node (see nodeCommand in env.mjs).
 export async function registerServer(ctx, claude, entry) {
-  const { cfg, out, force } = ctx;
-  const expected = { command: process.execPath, args: [entry] };
+  const { cfg, out, force, node } = ctx;
+  const expected = { command: node, args: [entry] };
   const existing = await readMcpEntry(cfg.claudeJson);
   if (existing && sameEntry(existing, expected)) {
     out.skip("The 'figwright' MCP server is already registered for Claude Code.");
@@ -374,12 +382,12 @@ export async function registerServer(ctx, claude, entry) {
 }
 
 export async function writeInstallRecord(ctx, entry) {
-  const { cfg, lock } = ctx;
+  const { cfg, lock, node } = ctx;
   const record = {
     schema: 1,
     figwright: lock.figwright.version,
     installedAt: new Date().toISOString(),
-    node: process.execPath,
+    node,
     entry,
     skills: [...SKILLS],
   };
