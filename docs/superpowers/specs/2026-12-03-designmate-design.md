@@ -1,6 +1,6 @@
 # Designmate — design
 
-Date: 2026-12-03 · Status: draft, awaiting Laziz's approval
+Date: 2026-12-03 · Status: approved by Laziz on 2026-12-03
 
 ## Intent and the why
 
