@@ -25,9 +25,16 @@ run_wrapper() {
   LOG="$(tr -d '\r' < "$LOGFILE")"
 }
 
-for v in v18.20.4 v20.18.1 v21.7.3; do
+# The supported range, word for word as README.md says it ("- Node 20.19 or later ...").
+README_NODE="$(grep '^- Node 20\.19 ' "$REPO/README.md" | tr -d '\r')"
+if [ -n "$README_NODE" ] && [ "$(printf '%s\n' "$README_NODE" | wc -l | tr -d ' ')" = 1 ]; then
+  pass "README states the Node range"; else fail "README states the Node range" "found [$README_NODE]"; fi
+NEEDS="Designmate needs ${README_NODE#- }"
+
+for v in v18.20.4 v20.18.1 v21.7.3 v22.11.0; do
   run_wrapper "$v" 0
-  if [ "$CODE" = 1 ] && [ -z "$LOG" ] && echo "$OUT" | grep -q '20\.19' && echo "$OUT" | grep -q '22\.12'; then
+  if [ "$CODE" = 1 ] && [ -z "$LOG" ] && echo "$OUT" | grep -qF "[wrong] Node ${v#v} is not supported." \
+    && echo "$OUT" | grep -qF "$NEEDS" && ! echo "$OUT" | grep -q 'or newer'; then
     pass "rejects $v"; else fail "rejects $v" "code=$CODE log=[$LOG] out=[$OUT]"; fi
 done
 
@@ -44,7 +51,7 @@ run_wrapper v24.15.0 0 --uninstall --force --yes
 if [ "$LOG" = "$REPO_NATIVE/scripts/setup.mjs uninstall --force" ]; then pass "--uninstall --force --yes"; else fail "--uninstall --force --yes" "log=[$LOG]"; fi
 
 OUT="$(DESIGNMATE_NODE="$TMP/does-not-exist" bash "$REPO/setup.sh" < /dev/null 2>&1)"; CODE=$?
-if [ "$CODE" = 1 ] && echo "$OUT" | grep -q 'nodejs.org'; then pass "node missing"; else fail "node missing" "code=$CODE out=[$OUT]"; fi
+if [ "$CODE" = 1 ] && echo "$OUT" | grep -q 'nodejs.org' && echo "$OUT" | grep -qF "$NEEDS"; then pass "node missing"; else fail "node missing" "code=$CODE out=[$OUT]"; fi
 
 run_wrapper v24.15.0 2
 if [ "$CODE" = 2 ]; then pass "exit code passed through"; else fail "exit code passed through" "code=$CODE"; fi

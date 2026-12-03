@@ -6,6 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 NODE_BIN="${DESIGNMATE_NODE:-node}"
 NODE_URL="https://nodejs.org/en/download"
+NODE_NEEDS="Designmate needs Node 20.19 or later in the 20 line, or Node 22.12 or later. Node 21 and Node 22.0 to 22.11 are not supported."
 
 MODE="install"
 FORCE=""
@@ -28,8 +29,10 @@ if [ "$(uname -s)" != "Darwin" ]; then
   echo "[warn] This is not macOS. Designmate is tested on macOS and Windows. Continuing."
 fi
 
-# Offer to install Node with brew, only when a person is at the keyboard.
+# Says which Node versions work, and offers to install Node with brew, only when a person is at
+# the keyboard. Always stops: a newly installed Node needs a new terminal.
 offer_node_install() {
+  echo "$NODE_NEEDS"
   if [ -t 0 ] && command -v brew >/dev/null 2>&1; then
     local answer="n"
     if [ "$YES" = 1 ]; then
@@ -41,13 +44,16 @@ offer_node_install() {
     case "$answer" in
       y|Y|yes|YES)
         echo "Running: brew install node"
-        brew install node || { echo "[error] brew could not install Node."; exit 1; }
-        echo "[done] Node is installed. Open a new terminal and run ./setup.sh again."
-        exit 1
+        if brew install node; then
+          echo "[done] Node is installed. Open a new terminal and run ./setup.sh again."
+          exit 1
+        fi
+        echo "[error] brew could not install Node."
+        echo "If you do not have admin rights, ask IT to install Node.js LTS."
         ;;
     esac
   fi
-  echo "Install Node 20.19 or newer (or 22.12 or newer) from $NODE_URL"
+  echo "Install the Node.js LTS version from $NODE_URL"
   echo "Then open a new terminal and run ./setup.sh again."
   exit 1
 }
@@ -72,7 +78,7 @@ if [ "$MAJOR" -eq 22 ] && [ "$MINOR" -ge 12 ]; then OK=1; fi
 if [ "$MAJOR" -gt 22 ]; then OK=1; fi
 
 if [ "$OK" != 1 ]; then
-  echo "[wrong] Node ${VERSION:-unknown} is not supported. Designmate needs Node 20.19 or newer, or 22.12 or newer."
+  echo "[wrong] Node ${VERSION:-unknown} is not supported."
   offer_node_install
 fi
 

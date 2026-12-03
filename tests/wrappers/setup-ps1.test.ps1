@@ -44,10 +44,15 @@ function Report($name, $ok, $detail) {
 
 try {
 $core = ($repo.Replace('\', '/')) + '/scripts/setup.mjs'
+# The supported range, word for word as README.md says it ("- Node 20.19 or later ...").
+$readmeNode = @(Get-Content -Path (Join-Path $repo 'README.md') | Where-Object { $_ -like '- Node 20.19 *' })
+Report 'README states the Node range' ($readmeNode.Count -eq 1) "found $($readmeNode.Count) lines"
+$needs = '(no Node range found in README.md)'
+if ($readmeNode.Count -ge 1) { $needs = 'Designmate needs ' + $readmeNode[0].Substring(2) }
 
-foreach ($v in 'v18.20.4', 'v20.18.1', 'v21.7.3') {
+foreach ($v in 'v18.20.4', 'v20.18.1', 'v21.7.3', 'v22.11.0') {
     $r = Invoke-Wrapper $v 0 $shim ''
-    $ok = ($r.Code -eq 1) -and ($r.Log -eq '') -and $r.Out.Contains('20.19') -and $r.Out.Contains('22.12')
+    $ok = ($r.Code -eq 1) -and ($r.Log -eq '') -and $r.Out.Contains("[wrong] Node $($v.Substring(1)) is not supported.") -and $r.Out.Contains($needs) -and -not $r.Out.Contains('or newer')
     Report "rejects $v" $ok "code=$($r.Code) log=[$($r.Log)] out=[$($r.Out)]"
 }
 foreach ($v in 'v20.19.0', 'v22.12.0', 'v23.1.0', 'v24.15.0') {
@@ -59,7 +64,7 @@ Report '-Check' ($r.Log -ieq "$core check") "log=[$($r.Log)]"
 $r = Invoke-Wrapper 'v24.15.0' 0 $shim '-Uninstall -Force -Yes'
 Report '-Uninstall -Force -Yes' ($r.Log -ieq "$core uninstall --force") "log=[$($r.Log)]"
 $r = Invoke-Wrapper 'v24.15.0' 0 (Join-Path $tmp 'does-not-exist.exe') ''
-Report 'node missing' (($r.Code -eq 1) -and $r.Out.Contains('nodejs.org')) "code=$($r.Code) out=[$($r.Out)]"
+Report 'node missing' (($r.Code -eq 1) -and $r.Out.Contains('nodejs.org') -and $r.Out.Contains($needs)) "code=$($r.Code) out=[$($r.Out)]"
 $r = Invoke-Wrapper 'v24.15.0' 2 $shim ''
 Report 'exit code passed through' ($r.Code -eq 2) "code=$($r.Code)"
 

@@ -11,13 +11,16 @@ $root = $PSScriptRoot
 $nodeBin = $env:DESIGNMATE_NODE
 if (-not $nodeBin) { $nodeBin = 'node' }
 $nodeUrl = 'https://nodejs.org/en/download'
+$nodeNeeds = 'Designmate needs Node 20.19 or later in the 20 line, or Node 22.12 or later. Node 21 and Node 22.0 to 22.11 are not supported.'
 
 $mode = 'install'
 if ($Check) { $mode = 'check' }
 if ($Uninstall) { $mode = 'uninstall' }
 
-# Offer to install Node with winget, only when a person is at the keyboard.
+# Says which Node versions work, and offers to install Node with winget, only when a person is at
+# the keyboard. Always stops: a newly installed Node needs a new terminal.
 function Offer-NodeInstall {
+    Write-Host $nodeNeeds
     $interactive = -not [Console]::IsInputRedirected
     if ($interactive -and (Get-Command winget -ErrorAction SilentlyContinue)) {
         $answer = 'n'
@@ -29,15 +32,15 @@ function Offer-NodeInstall {
         if ($answer -match '^(y|yes)$') {
             Write-Host 'Running: winget install --id OpenJS.NodeJS.LTS -e --source winget'
             & winget install --id OpenJS.NodeJS.LTS -e --source winget
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host '[error] winget could not install Node.'
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host '[done] Node is installed. Open a new terminal and run setup.ps1 again.'
                 exit 1
             }
-            Write-Host '[done] Node is installed. Open a new terminal and run setup.ps1 again.'
-            exit 1
+            Write-Host '[error] winget could not install Node.'
+            Write-Host 'If you do not have admin rights, ask IT to install Node.js LTS.'
         }
     }
-    Write-Host "Install Node 20.19 or newer (or 22.12 or newer) from $nodeUrl"
+    Write-Host "Install the Node.js LTS version from $nodeUrl"
     Write-Host 'Then open a new terminal and run setup.ps1 again.'
     exit 1
 }
@@ -62,9 +65,9 @@ if ($major -eq 22 -and $minor -ge 12) { $ok = $true }
 if ($major -gt 22) { $ok = $true }
 
 if (-not $ok) {
-    $shown = "$version".Trim()
+    $shown = "$version".Trim() -replace '^v', ''
     if (-not $shown) { $shown = 'unknown' }
-    Write-Host "[wrong] Node $shown is not supported. Designmate needs Node 20.19 or newer, or 22.12 or newer."
+    Write-Host "[wrong] Node $shown is not supported."
     Offer-NodeInstall
 }
 
