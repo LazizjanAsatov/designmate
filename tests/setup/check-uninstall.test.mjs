@@ -54,6 +54,21 @@ test('check finds a registered Node that no longer exists', async (t) => {
   assert.equal(after.code, 0, after.stdout);
 });
 
+test('check with a foreign entry says setup needs -Force or --force to replace it', async (t) => {
+  const sb = await installed(t);
+  const data = sb.readClaudeJson();
+  data.mcpServers.figwright = NPX_ENTRY;
+  sb.writeClaudeJson(data);
+
+  const { code, stdout } = await sb.run(['check']);
+  assert.equal(code, 2, stdout);
+  const out = lines(stdout);
+  const at = out.findIndex((line) => line.startsWith('[wrong]') && line.includes('npx -y @figwright/mcp@latest'));
+  assert.ok(at >= 0, stdout);
+  const block = out.slice(at, at + 4).join('\n');
+  assert.ok(block.includes('-Force (setup.ps1)') && block.includes('--force (setup.sh)'), stdout);
+});
+
 test('check warns but passes without Figma', async (t) => {
   const sb = await installed(t);
   const { code, stdout } = await sb.run(['check'], {

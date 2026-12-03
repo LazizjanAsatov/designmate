@@ -6,13 +6,16 @@ import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { SetupError, downloadHints, outputTail, runCommand, systemTar } from './env.mjs';
+import { SetupError, networkHints, outputTail, runCommand, systemTar } from './env.mjs';
 
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 const SHA256 = /^[0-9a-f]{64}$/;
-const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+export const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const REQUIRED_FILES = ['LICENSE', 'skills/figma-build/SKILL.md', 'skills/figma-codegen/SKILL.md'];
 const RETRY_CODES = ['EPERM', 'EACCES', 'EBUSY'];
+const BUSY_HINT = 'Close programs that may be using it (such as Claude Code or Figma), then run setup again.';
+// Files Finder and Explorer add to a folder a person opens. They are not part of what was unpacked.
+const FOLDER_SETTINGS_FILES = ['.ds_store', 'thumbs.db', 'desktop.ini'];
 
 export async function exists(path) {
   try {
@@ -156,17 +159,19 @@ export async function removePath(path) {
   try {
     await rm(path, { recursive: true, force: true, maxRetries: 5 });
   } catch (error) {
-    throw new SetupError(
-      `Could not remove ${path}: ${error.code || error.message}.`,
-      'Close programs that may be using it (such as Claude Code or Figma), then run setup again.',
-    );
+    throw new SetupError(`Could not remove ${path}: ${error.code || error.message}.`, BUSY_HINT);
   }
 }
 
 // Puts the finished folder `from` at `to`, replacing whatever is there.
 export async function replaceDir(from, to) {
   await removePath(to);
-  await renameWithRetry(from, to);
+  try {
+    await renameWithRetry(from, to);
+  } catch (error) {
+    // On Windows a folder another program still has open can linger for a moment after removal.
+    throw new SetupError(`Could not put the new files in ${to}: ${error.code || error.message}.`, BUSY_HINT);
+  }
 }
 
 export async function writeFileAtomic(path, content) {
@@ -193,11 +198,41 @@ export async function listFiles(dir) {
   return files.sort();
 }
 
+// One SHA-256 for everything in a folder: the SHA-256 of its "<relative/path> <file sha256>" lines,
+// with forward slashes, sorted by path, each line ending in a newline. Folder-settings files that
+// Finder and Explorer add are left out. Null when the folder does not exist.
+export async function folderDigest(dir) {
+  let files;
+  try {
+    files = await listFiles(dir);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null;
+    throw error;
+  }
+  const hash = createHash('sha256');
+  for (const rel of files) {
+    if (FOLDER_SETTINGS_FILES.includes(basename(rel).toLowerCase())) continue;
+    hash.update(`${rel} ${await sha256File(join(dir, ...rel.split('/')))}\n`);
+  }
+  return hash.digest('hex');
+}
+
+// The code behind a failed fetch: 'TIMEOUT', a system code such as ECONNREFUSED, or a certificate
+// code such as UNABLE_TO_GET_ISSUER_CERT_LOCALLY. Null when there is none.
+export function fetchErrorCode(error) {
+  if (error?.name === 'TimeoutError' || error?.cause?.name === 'TimeoutError') return 'TIMEOUT';
+  for (let cause = error?.cause; cause; cause = cause.cause) {
+    if (typeof cause.code === 'string') return cause.code;
+    const inner = Array.isArray(cause.errors) ? cause.errors.find((item) => typeof item?.code === 'string') : null;
+    if (inner) return inner.code;
+  }
+  return null;
+}
+
 function downloadError(url, error) {
-  const reason = error.name === 'TimeoutError'
-    ? 'it timed out'
-    : (error.cause && (error.cause.code || error.cause.message)) || error.message;
-  return new SetupError(`Could not download ${url}: ${reason}.`, ...downloadHints());
+  const code = fetchErrorCode(error);
+  const reason = code === 'TIMEOUT' ? 'it timed out' : code || error.cause?.message || error.message;
+  return new SetupError(`Could not download ${url}: ${reason}.`, ...networkHints(code));
 }
 
 // Downloads `url` (following redirects) to `to`, refusing more bytes than the lock expects.
@@ -208,7 +243,7 @@ async function download(url, maxBytes, to) {
   } catch (error) {
     throw downloadError(url, error);
   }
-  if (!response.ok) throw new SetupError(`Could not download ${url}: HTTP ${response.status}.`, ...downloadHints());
+  if (!response.ok) throw new SetupError(`Could not download ${url}: HTTP ${response.status}.`, ...networkHints(null));
   const chunks = [];
   let size = 0;
   try {

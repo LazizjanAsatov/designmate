@@ -3,9 +3,11 @@
 import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
+  VERSION,
   exists,
   fetchVerified,
   fileArtifact,
+  folderDigest,
   listFiles,
   pluginArtifact,
   readJsonFile,
@@ -24,23 +26,28 @@ import {
   describeEntry,
   entryPointsInto,
   readMcpEntry,
+  readProjectEntries,
   removeMcpEntry,
   sameEntry,
 } from './claude.mjs';
-import { NETWORK_HINT, SetupError, findCommand, outputTail, runCommand } from './env.mjs';
+import { SetupError, findCommand, networkErrorCode, networkHints, outputTail, runCommand } from './env.mjs';
 
 export const SKILLS = ['figma-build', 'figma-codegen', 'designmate-system', 'designmate-screens'];
 const FIGWRIGHT_SKILLS = ['figma-build', 'figma-codegen'];
 const NPM_CI = ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'];
 const RUNTIME_FILES = ['package.json', 'package-lock.json'];
 const REPO_HINT = 'Get the complete Designmate folder, then run setup again.';
+export const FORCE_HINT =
+  'Designmate will not replace it on its own. To replace it, run setup again with -Force (setup.ps1) or --force (setup.sh).';
 
 const entryFile = (runtimeDir) => join(runtimeDir, 'node_modules', '@figwright', 'mcp', 'dist', 'index.mjs');
 
-// Where each installed piece lives.
+// Where each installed piece lives. The MCP server has a folder per version. The Figma plugin has
+// one stable folder, replaced in place on upgrade: Figma remembers a plugin by its manifest path,
+// so the import stays valid across upgrades.
 export function layout(cfg, version) {
   const runtime = join(cfg.home, 'mcp', version);
-  const plugin = join(cfg.home, 'figwright-plugin', version);
+  const plugin = join(cfg.home, 'figwright-plugin');
   return {
     runtime,
     entry: entryFile(runtime),
@@ -67,14 +74,38 @@ function foreignEntryError(cfg, entry) {
   return new SetupError(
     `A different 'figwright' MCP server is already registered in ${cfg.claudeJson}:`,
     describeEntry(entry),
-    'Designmate will not replace it on its own. To replace it, run setup again with -Force (setup.ps1) or --force (setup.sh).',
+    FORCE_HINT,
   );
+}
+
+// A 'figwright' entry for one project (local scope, or the project's .mcp.json) wins over
+// Designmate's user-scope entry in that project. Warn about each one that differs from
+// `expected`. Never change them: they are other settings.
+export async function warnOtherScopes(cfg, out, expected) {
+  for (const { scope, project, file, entry } of await readProjectEntries(cfg.claudeJson)) {
+    if (sameEntry(entry, expected)) continue;
+    const runs = `In that project it overrides Designmate's server. It runs: ${describeEntry(entry)}`;
+    if (scope === 'local') {
+      out.warn(
+        `A different 'figwright' MCP server is registered for one project (local scope): ${project}`,
+        runs,
+        'To remove it, run this in that folder: claude mcp remove figwright -s local',
+      );
+    } else {
+      out.warn(
+        `A different 'figwright' MCP server is set in ${file} (project scope).`,
+        runs,
+        "To remove it, delete the 'figwright' entry from that .mcp.json file.",
+      );
+    }
+  }
 }
 
 // Checks everything install needs, before anything is changed. Returns the commands to run and
 // the skill specs (which also proves the repo's skills and themes are there).
 export async function preflight(ctx) {
-  const { cfg, lock, out, force } = ctx;
+  const { cfg, lock, out, force, node } = ctx;
+  const { version } = lock.figwright;
   for (const name of RUNTIME_FILES) {
     const file = join(cfg.repoRoot, 'mcp', name);
     if (!(await exists(file))) throw new SetupError(`${file} is missing.`, REPO_HINT);
@@ -86,6 +117,11 @@ export async function preflight(ctx) {
     throw new SetupError(`Claude Code is needed, but the '${cfg.claude}' command was not found.`, ...claudeInstallHints());
   }
   out.ok(`Claude Code: ${claude}`);
+  if (await exists(cfg.figmaApp)) out.ok(`Figma desktop: ${cfg.figmaApp}`);
+  else out.warn(...figmaMissing(cfg));
+  const entry = await readMcpEntry(cfg.claudeJson);
+  if (entry && !force && !entryPointsInto(entry, cfg.home)) throw foreignEntryError(cfg, entry);
+  await warnOtherScopes(cfg, out, { command: node, args: [layout(cfg, version).entry] });
   const npm = findCommand(cfg.npm);
   if (!npm) {
     throw new SetupError(
@@ -93,11 +129,11 @@ export async function preflight(ctx) {
       'Install Node.js from https://nodejs.org/en/download, then run setup again.',
     );
   }
-  out.ok(`npm: ${npm}`);
-  if (await exists(cfg.figmaApp)) out.ok(`Figma desktop: ${cfg.figmaApp}`);
-  else out.warn(...figmaMissing(cfg));
-  const entry = await readMcpEntry(cfg.claudeJson);
-  if (entry && !force && !entryPointsInto(entry, cfg.home)) throw foreignEntryError(cfg, entry);
+  // Last, so this line sits right above the wait for `npm ci`.
+  const slow = (await runtimeState(cfg, version)).status === 'ok'
+    ? []
+    : ['Installing the Figwright MCP server. This can take a minute.'];
+  out.ok(`npm: ${npm}`, ...slow);
   return { claude, npm, specs };
 }
 
@@ -155,7 +191,7 @@ export async function installRuntime(ctx, npm) {
       throw new SetupError(
         `npm ci failed (exit code ${result.code}) while installing the Figwright MCP server.`,
         ...outputTail(result),
-        NETWORK_HINT,
+        ...networkHints(networkErrorCode(`${result.stdout}\n${result.stderr}`), { npm: true }),
       );
     }
     const installed = await installedVersion(temp);
@@ -195,28 +231,72 @@ export async function pluginComplete(dir) {
   return true;
 }
 
-// The Figma plugin: the release zip, verified against the lock, unpacked into place.
-export async function installPlugin(ctx) {
+// Is the Figma plugin folder the one the lock names, unchanged since setup put it there? Compares
+// it with what install.json (`record`) says was installed: the plugin version, the verified zip's
+// SHA-256 and a digest of the unpacked files. Returns { status: 'ok' | 'missing' | 'wrong', lines }.
+export async function pluginState(cfg, lock, record) {
+  const { version } = lock.figwright;
+  const { plugin, manifest } = layout(cfg, version);
+  if (!(await exists(manifest))) return { status: 'missing', lines: [`Figma plugin ${version}: ${manifest}`] };
+  const saved = record && record.plugin;
+  if (!saved || typeof saved !== 'object') {
+    return {
+      status: 'wrong',
+      lines: [`install.json does not record the Figma plugin, so its files cannot be checked: ${plugin}`],
+    };
+  }
+  if (saved.version !== version) {
+    return { status: 'wrong', lines: [`The Figma plugin in ${plugin} is ${saved.version}, but the lock says ${version}.`] };
+  }
+  if (saved.zipSha256 !== lock.figwright.plugin.sha256) {
+    return { status: 'wrong', lines: [`The Figma plugin in ${plugin} came from a different zip than the lock names.`] };
+  }
+  if ((await folderDigest(plugin)) !== saved.digest) {
+    return { status: 'wrong', lines: ['Figwright plugin files changed since setup; run setup again.', plugin] };
+  }
+  return { status: 'ok', lines: [`Figma plugin ${version}: ${manifest}`] };
+}
+
+// Version folders from Designmate's first plugin layout, figwright-plugin/<version>/.
+async function oldPluginLayout(plugin) {
+  try {
+    const items = await readdir(plugin, { withFileTypes: true });
+    return items.some((item) => item.isDirectory() && VERSION.test(item.name));
+  } catch {
+    return false;
+  }
+}
+
+// The Figma plugin: the release zip, verified against the lock, unpacked to a temp folder, checked,
+// then put in place of the plugin folder. `record` is install.json from before this run.
+// Returns { manifest, digest, moved }: moved is true when the plugin left the first layout's
+// version folder, so the Figma import must be done again, once.
+export async function installPlugin(ctx, record) {
   const { cfg, lock, out } = ctx;
   const { version } = lock.figwright;
   const { plugin, manifest } = layout(cfg, version);
-  if (await pluginComplete(plugin)) {
+  if ((await pluginState(cfg, lock, record)).status === 'ok') {
     out.skip(`Figma plugin ${version} is already in place: ${manifest}`);
-    return manifest;
+    return { manifest, digest: record.plugin.digest, moved: false };
   }
+  // An install.json without plugin details was written by the first layout's setup. It stays that
+  // way until a run succeeds, so a run that stops after the move still warns next time.
+  const moved = (await oldPluginLayout(plugin)) || Boolean(record && !record.plugin);
   const zip = tempPath(`${plugin}.zip`);
+  let digest = null;
   try {
     await fetchVerified(pluginArtifact(lock, cfg.offlineDir), zip);
     await unpackZip(zip, plugin, async (dir) => {
       if (!(await pluginComplete(dir))) {
         throw new SetupError('The plugin zip does not hold a complete Figma plugin (manifest.json and the files it names).');
       }
+      digest = await folderDigest(dir);
     });
   } finally {
     await rm(zip, { force: true });
   }
   out.done(`Figma plugin ${version}: ${manifest}`);
-  return manifest;
+  return { manifest, digest, moved };
 }
 
 const sourceFile = async (rel, from) => ({ rel, from, sha256: await sha256File(from) });
@@ -381,24 +461,83 @@ export async function registerServer(ctx, claude, entry) {
   out.done(`${verb} the 'figwright' MCP server for Claude Code (user scope): ${describeEntry(expected)}`);
 }
 
-export async function writeInstallRecord(ctx, entry) {
+// install.json. `plugin` records what check compares the plugin folder with.
+export async function writeInstallRecord(ctx, entry, pluginDigest) {
   const { cfg, lock, node } = ctx;
+  const { version } = lock.figwright;
   const record = {
     schema: 1,
-    figwright: lock.figwright.version,
+    figwright: version,
     installedAt: new Date().toISOString(),
     node,
     entry,
+    plugin: { version, zipSha256: lock.figwright.plugin.sha256, digest: pluginDigest },
     skills: [...SKILLS],
   };
   await writeFileAtomic(join(cfg.home, 'install.json'), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-export function printNextSteps(out, manifest) {
+// After a successful install: removes superseded mcp/<version> folders. Best effort: on Windows a
+// server that still runs (in an open Claude Code session) holds its files. Every successful run
+// tries again, so the warning's advice works.
+export async function removeOldRuntimes({ cfg, lock, out }) {
+  const root = join(cfg.home, 'mcp');
+  let names;
+  try {
+    names = await readdir(root);
+  } catch {
+    return; // no mcp folder
+  }
+  const old = names.filter((name) => VERSION.test(name) && name !== lock.figwright.version).sort();
+  for (const name of old) {
+    const dir = join(root, name);
+    try {
+      // No retries: a running server keeps its files, and retries in nested folders add up.
+      await rm(dir, { recursive: true, force: true, maxRetries: 0 });
+      out.done(`Removed the old Figwright MCP server ${name}: ${dir}`);
+    } catch {
+      out.warn(`Could not remove the old Figwright MCP server folder: ${dir}`, 'Close Claude Code, then run setup again to remove it.');
+    }
+  }
+}
+
+// What changed for the person at the computer: a plugin that moved must be imported again, once;
+// after an upgrade the plugin must be reopened and Claude Code restarted. `before` is install.json
+// from before this run.
+export function warnAfterUpdate({ lock, out }, before, plugin) {
+  const { version } = lock.figwright;
+  if (plugin.moved) {
+    out.warn(
+      `The Figma plugin moved to a folder that stays the same from now on: ${plugin.manifest}`,
+      'Import it into Figma again, once, from this path (step 1 below).',
+      'Figma may refuse because a plugin with the same ID exists, or list Figwright twice.',
+      'If so, remove the old one under Plugins > Manage plugins, then import again.',
+    );
+  }
+  if (before && typeof before.figwright === 'string' && before.figwright !== version) {
+    out.warn(
+      `Figwright was updated from ${before.figwright} to ${version}.`,
+      'In Figma, close the Figwright plugin and open it again, so it loads the new plugin.',
+      'Start a new Claude Code session, so it uses the new MCP server.',
+    );
+  }
+}
+
+// How to put a path into the file dialog. macOS hides ~/.designmate, a folder whose name starts
+// with a dot, so browsing to it does not work there.
+const DIALOG_HINTS = {
+  darwin: 'In the file dialog, press Cmd+Shift+G, paste the path and press Enter.',
+  win32: 'Paste the path into the File name box and press Enter.',
+};
+
+export function printNextSteps(out, manifest, platform = process.platform) {
+  const dialog = DIALOG_HINTS[platform];
   out.done(
     'Designmate is installed. Next steps:',
-    '1. In Figma desktop, choose Plugins > Development > Import plugin from manifest...',
-    `   and pick this file: ${manifest}`,
+    '1. Once per computer, import the plugin. In Figma desktop, choose',
+    '   Plugins > Development > Import plugin from manifest... and pick this file:',
+    `   ${manifest}`,
+    ...(dialog ? [`   ${dialog}`] : []),
     '2. Start a new Claude Code session, so it loads the figwright MCP server.',
     '3. Open a Figma file, run Plugins > Development > Figwright, and try this prompt:',
     '   "Build the Designmate design system in my open Figma file with the violet theme."',

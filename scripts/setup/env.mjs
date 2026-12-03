@@ -13,6 +13,31 @@ export const NETWORK_HINT =
   'If your company network blocks it, ask IT to allow github.com, *.githubusercontent.com and registry.npmjs.org.';
 export const PROXY_HINT =
   'A proxy is set. Recent Node versions use it only when NODE_USE_ENV_PROXY=1 is set too: set it and run setup again.';
+const NO_PROXY_HINT = 'If your company uses a proxy, ask IT for its address, set HTTPS_PROXY to it, and run setup again.';
+const PROXY_VARS = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'];
+
+// Certificate errors that mean something on the network inspects HTTPS (or blocks it with its own
+// page), and errors that mean no connection was made. 'TIMEOUT' stands for a download timeout.
+const TLS_CODES = [
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'CERT_UNTRUSTED',
+];
+const CONNECT_CODES = [
+  'TIMEOUT',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_SOCKET',
+];
 
 // The repo root is the parent of scripts/, found from this file's own location.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -27,15 +52,34 @@ export class SetupError extends Error {
   }
 }
 
+// { major, minor } of a version such as '24.15.0' or 'v22.12.0', or null.
+function versionParts(version) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(version).trim());
+  return match ? { major: Number(match[1]), minor: Number(match[2]) } : null;
+}
+
 // Figwright's engines range: 20.19+ on 20, never 21, 22.12+ on 22, any 23 or later.
 export function nodeVersionOk(version) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(version).trim());
-  if (!match) return false;
-  const major = Number(match[1]);
-  const minor = Number(match[2]);
-  if (major === 20) return minor >= 19;
-  if (major === 22) return minor >= 12;
-  return major >= 23;
+  const parts = versionParts(version);
+  if (!parts) return false;
+  if (parts.major === 20) return parts.minor >= 19;
+  if (parts.major === 22) return parts.minor >= 12;
+  return parts.major >= 23;
+}
+
+// Can this Node send its own downloads through HTTPS_PROXY (with NODE_USE_ENV_PROXY=1)?
+// Node's CLI docs: "Added in: v24.0.0, v22.21.0". npm does not need it.
+export function nodeHasEnvProxy(version) {
+  const parts = versionParts(version);
+  return Boolean(parts) && (parts.major >= 24 || (parts.major === 22 && parts.minor >= 21));
+}
+
+// Can this Node trust the certificates installed on the computer (NODE_USE_SYSTEM_CA=1)?
+// Node's CLI docs: "Added in: v24.6.0, v22.19.0".
+export function nodeHasSystemCa(version) {
+  const parts = versionParts(version);
+  if (!parts) return false;
+  return parts.major >= 25 || (parts.major === 24 && parts.minor >= 6) || (parts.major === 22 && parts.minor >= 19);
 }
 
 // Environment variable lookup; names are case-insensitive on Windows. Empty counts as unset.
@@ -46,11 +90,56 @@ function getVar(env, name) {
   return key && env[key] ? env[key] : null;
 }
 
-// Advice under a failed download. Node's fetch ignores HTTPS_PROXY and HTTP_PROXY unless
-// NODE_USE_ENV_PROXY=1 is set too, so say so when a proxy is set without it.
-export function downloadHints(env = process.env) {
-  const proxySet = ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'].some((name) => getVar(env, name));
-  return proxySet && !getVar(env, 'NODE_USE_ENV_PROXY') ? [NETWORK_HINT, PROXY_HINT] : [NETWORK_HINT];
+function inspectionHints(version) {
+  const lines = ['Your network probably inspects HTTPS, so Node does not trust the certificate it was shown.'];
+  if (nodeHasSystemCa(version)) {
+    lines.push(
+      'Set NODE_USE_SYSTEM_CA=1, which trusts the certificates installed on this computer,',
+      "or set NODE_EXTRA_CA_CERTS to the path of IT's root certificate (a .pem file).",
+    );
+  } else {
+    lines.push(
+      "Set NODE_EXTRA_CA_CERTS to the path of IT's root certificate (a .pem file).",
+      'Or install Node 24.6 or later (or 22.19 or later) and set NODE_USE_SYSTEM_CA=1,',
+      'which trusts the certificates installed on this computer.',
+    );
+  }
+  lines.push('Then run setup again.');
+  return lines;
+}
+
+// Advice under a failed download. `code` is the error behind it ('TIMEOUT', ECONNREFUSED,
+// SELF_SIGNED_CERT_IN_CHAIN, ...), or null, for example for an HTTP error.
+// options.npm: the failure was npm's. npm reads the proxy variables itself, on any Node, while
+// Node's own fetch uses them only with NODE_USE_ENV_PROXY=1, on Node 24 or 22.21 and later.
+export function networkHints(code, options) {
+  const opts = options || {};
+  const env = opts.env || process.env;
+  const version = opts.version || process.versions.node;
+  if (TLS_CODES.indexOf(code) >= 0) return inspectionHints(version);
+  const hints = [NETWORK_HINT];
+  const proxySet = PROXY_VARS.some((name) => getVar(env, name));
+  const noConnection = CONNECT_CODES.indexOf(code) >= 0;
+  if (!proxySet) {
+    if (noConnection) hints.push(NO_PROXY_HINT);
+  } else if (!opts.npm && !nodeHasEnvProxy(version)) {
+    hints.push(
+      `A proxy is set, but Node ${version} cannot use it for downloads. Install Node 24 LTS (or 22.21 or later), then run setup again.`,
+    );
+  } else if (!opts.npm && !getVar(env, 'NODE_USE_ENV_PROXY')) {
+    hints.push(PROXY_HINT);
+  }
+  return hints;
+}
+
+// The first certificate or connection error code named in a program's output, such as npm's
+// "npm error code ECONNREFUSED". Null when there is none.
+export function networkErrorCode(text) {
+  const codes = TLS_CODES.concat(CONNECT_CODES).filter((code) => code !== 'TIMEOUT');
+  for (const code of codes) {
+    if (new RegExp(`\\b${code}\\b`).test(text)) return code;
+  }
+  return null;
 }
 
 export function resolveEnv(env, homedir) {

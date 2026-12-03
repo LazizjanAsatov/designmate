@@ -36,8 +36,29 @@ const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 export const lines = (text) => text.split(/\r?\n/).filter((line) => line.length > 0);
 
+// Everything setup prints must be plain ASCII.
+export const isAscii = (text) => /^[\x00-\x7f]*$/.test(text);
+
 export function readdirOrEmpty(dir) {
   return existsSync(dir) ? readdirSync(dir) : [];
+}
+
+// The plugin digest, worked out here independently of setup: the SHA-256 of the "<path> <sha256>"
+// lines of every file (forward slashes, sorted by path, each line ending in a newline), leaving out
+// the files Finder and Explorer add to folders a person opens.
+export function folderDigest(dir) {
+  const files = [];
+  const walk = (parts) => {
+    for (const item of readdirSync(join(dir, ...parts), { withFileTypes: true })) {
+      if (item.isDirectory()) walk([...parts, item.name]);
+      else if (item.isFile() && !['.ds_store', 'thumbs.db', 'desktop.ini'].includes(item.name.toLowerCase())) {
+        files.push([...parts, item.name].join('/'));
+      }
+    }
+  };
+  walk([]);
+  const text = files.sort().map((rel) => `${rel} ${sha256(readFileSync(join(dir, ...rel.split('/'))))}\n`).join('');
+  return sha256(text);
 }
 
 function write(path, content) {
@@ -90,6 +111,7 @@ function makeCommand(binDir, name, main) {
 
 // Fake `claude`: logs its argv as one JSON line and edits the fake .claude.json the way
 // `claude mcp add --scope user` and `claude mcp remove --scope user` do.
+// FAKE_CLAUDE_FAIL makes `mcp add` fail, so a run can stop after everything but registering.
 async function fakeClaude() {
   const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
   const { dirname } = await import('node:path');
@@ -101,7 +123,10 @@ async function fakeClaude() {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(data, null, 2));
   };
-  if (args[0] === 'mcp' && args[1] === 'add') {
+  if (args[0] === 'mcp' && args[1] === 'add' && process.env.FAKE_CLAUDE_FAIL) {
+    console.error('fake claude: could not add the server');
+    process.exit(1);
+  } else if (args[0] === 'mcp' && args[1] === 'add') {
     const split = args.indexOf('--');
     const scope = args[args.indexOf('--scope') + 1];
     if (split < 2 || scope !== 'user') {
@@ -229,13 +254,18 @@ function buildSandbox(root, { folder = 'sandbox' }) {
   const figmaApp = join(base, 'Figma', isWindows ? 'Figma.exe' : 'Figma.app');
   write(figmaApp, 'fake Figma desktop\n');
 
+  const home = join(user, '.designmate');
   const paths = {
     repo,
     offline,
     zip,
     lock: lockPath,
     figmaApp,
-    home: join(user, '.designmate'),
+    home,
+    // The plugin's one stable folder, replaced in place on upgrade.
+    plugin: join(home, 'figwright-plugin'),
+    manifest: join(home, 'figwright-plugin', 'manifest.json'),
+    record: join(home, 'install.json'),
     skills: join(user, '.claude', 'skills'),
     backups: join(user, '.claude', 'designmate-skill-backups'),
     claudeJson: join(user, '.claude.json'),
@@ -290,6 +320,9 @@ function buildSandbox(root, { folder = 'sandbox' }) {
     npmCalls: () => readLog(paths.npmLog),
     readClaudeJson: () => JSON.parse(readFileSync(paths.claudeJson, 'utf8')),
     writeClaudeJson: (data) => write(paths.claudeJson, JSON.stringify(data, null, 2)),
+    readRecord: () => JSON.parse(readFileSync(paths.record, 'utf8')),
+    writeRecord: (data) => write(paths.record, `${JSON.stringify(data, null, 2)}\n`),
+    readLock: () => JSON.parse(readFileSync(lockPath, 'utf8')),
     cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 5 }),
   };
 }

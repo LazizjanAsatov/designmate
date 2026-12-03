@@ -13,6 +13,7 @@ import {
 } from './claude.mjs';
 import { SetupError, findCommand, nodeCommand, resolveEnv } from './env.mjs';
 import {
+  FORCE_HINT,
   SKILLS,
   backupRoot,
   figmaMissing,
@@ -20,16 +21,19 @@ import {
   installRuntime,
   installSkills,
   layout,
-  pluginComplete,
+  pluginState,
   preflight,
   printNextSteps,
   readInstallRecord,
   registerServer,
   removeLeftoverTemps,
+  removeOldRuntimes,
   runtimeState,
   skillDir,
   skillSpecs,
   skillState,
+  warnAfterUpdate,
+  warnOtherScopes,
   writeInstallRecord,
 } from './steps.mjs';
 
@@ -47,15 +51,19 @@ export async function main(command, { force = false, out }) {
 
 async function install(ctx) {
   ctx.lock = await loadLock(ctx.cfg.lockPath);
+  // What the last successful run installed, read before anything changes.
+  const before = await readInstallRecord(ctx.cfg);
   const { claude, npm, specs } = await preflight(ctx);
   await removeLeftoverTemps(ctx.cfg);
   const entry = await installRuntime(ctx, npm);
-  const manifest = await installPlugin(ctx);
+  const plugin = await installPlugin(ctx, before);
   await installSkills(ctx, specs);
   // Registered last, so Claude Code never points at a half-installed setup.
   await registerServer(ctx, claude, entry);
-  await writeInstallRecord(ctx, entry);
-  printNextSteps(ctx.out, manifest);
+  await writeInstallRecord(ctx, entry, plugin.digest);
+  await removeOldRuntimes(ctx);
+  warnAfterUpdate(ctx, before, plugin);
+  printNextSteps(ctx.out, plugin.manifest);
   return 0;
 }
 
@@ -65,11 +73,13 @@ async function nodeGone(entry, cfg) {
     && !(await exists(entry.command));
 }
 
-// Reports each piece as [ok], [missing] or [wrong]. Changes nothing.
+// Reports each piece as [ok], [missing] or [wrong]. Changes nothing. Its [warn] lines are not
+// problems: they do not change the exit code.
 async function check({ cfg, node, out }) {
   const lock = await loadLock(cfg.lockPath);
   const { version } = lock.figwright;
   const where = layout(cfg, version);
+  const record = await readInstallRecord(cfg);
   let problems = 0;
   const missing = (...lines) => {
     problems += 1;
@@ -90,9 +100,10 @@ async function check({ cfg, node, out }) {
   else if (runtime.status === 'missing') missing(`Figwright MCP server ${version}: ${runtime.detail}`);
   else wrong(`Figwright MCP server: ${runtime.detail}`);
 
-  if (await pluginComplete(where.plugin)) out.ok(`Figma plugin ${version}: ${where.manifest}`);
-  else if (await exists(where.plugin)) wrong(`Figma plugin ${version} is incomplete: ${where.plugin}`);
-  else missing(`Figma plugin ${version}: ${where.manifest}`);
+  const plugin = await pluginState(cfg, lock, record);
+  if (plugin.status === 'ok') out.ok(...plugin.lines);
+  else if (plugin.status === 'missing') missing(...plugin.lines);
+  else wrong(...plugin.lines);
 
   for (const spec of await skillSpecs(cfg, lock)) {
     const dir = skillDir(cfg, spec.name);
@@ -113,11 +124,14 @@ async function check({ cfg, node, out }) {
       'Run setup again to register the Node you have now.',
     );
   } else {
-    wrong(`The 'figwright' MCP server entry runs: ${describeEntry(entry)}`, `Setup registers: ${describeEntry(expected)}`);
+    // Setup replaces Designmate's own older entry by itself, but anyone else's only when forced.
+    const force = entryPointsInto(entry, cfg.home) ? [] : [FORCE_HINT];
+    wrong(`The 'figwright' MCP server entry runs: ${describeEntry(entry)}`, `Setup registers: ${describeEntry(expected)}`, ...force);
   }
+  await warnOtherScopes(cfg, out, expected);
 
   if (!(await exists(where.record))) missing(`Install record: ${where.record}`);
-  else if (await readInstallRecord(cfg)) out.ok(`Install record: ${where.record}`);
+  else if (record) out.ok(`Install record: ${where.record}`);
   else wrong(`Install record is not valid: ${where.record}`);
 
   if (await exists(cfg.figmaApp)) out.ok(`Figma desktop: ${cfg.figmaApp}`);

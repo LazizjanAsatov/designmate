@@ -13,12 +13,20 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { delimiter, dirname, join } from 'node:path';
-import { nodeCommand } from '../../scripts/setup/env.mjs';
-import { lines, makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
+import { nodeCommand, nodeHasEnvProxy } from '../../scripts/setup/env.mjs';
+import { folderDigest, isAscii, lines, makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
 
 const NPX_ENTRY = { command: 'npx', args: ['-y', '@figwright/mcp@latest'] };
 const PROXY_LINE =
   'A proxy is set. Recent Node versions use it only when NODE_USE_ENV_PROXY=1 is set too: set it and run setup again.';
+const OLD_NODE_PROXY_LINE =
+  `A proxy is set, but Node ${process.versions.node} cannot use it for downloads. Install Node 24 LTS (or 22.21 or later), then run setup again.`;
+const NO_PROXY_LINE = 'If your company uses a proxy, ask IT for its address, set HTTPS_PROXY to it, and run setup again.';
+const DIALOG_LINE = {
+  darwin: 'In the file dialog, press Cmd+Shift+G, paste the path and press Enter.',
+  win32: 'Paste the path into the File name box and press Enter.',
+}[process.platform];
+const noTemps = (dir) => readdirOrEmpty(dir).filter((name) => name.startsWith('.tmp-'));
 const isAdd = (call) => call[0] === 'mcp' && call[1] === 'add';
 const isRemove = (call) => call[0] === 'mcp' && call[1] === 'remove';
 
@@ -67,10 +75,14 @@ test('fresh install', async (t) => {
   const { code, stdout, stderr } = await sb.run(['install']);
   assert.equal(code, 0, stdout);
   assert.equal(stderr, '', 'no warnings or stack traces');
+  assert.ok(isAscii(stdout), stdout);
 
-  const manifest = join(sb.paths.home, 'figwright-plugin', VERSION, 'manifest.json');
+  // One stable folder, with no version in its path, so the Figma import survives upgrades.
+  const { manifest } = sb.paths;
+  assert.equal(manifest, join(sb.paths.home, 'figwright-plugin', 'manifest.json'));
   assert.ok(existsSync(manifest));
-  assert.ok(existsSync(join(sb.paths.home, 'figwright-plugin', VERSION, 'dist', 'code.js')));
+  assert.ok(existsSync(join(sb.paths.plugin, 'dist', 'code.js')));
+  assert.ok(!existsSync(join(sb.paths.plugin, VERSION)), 'no version folder');
   for (const name of SKILLS) assert.ok(existsSync(join(sb.paths.skills, name)), name);
   assert.ok(existsSync(join(sb.paths.skills, 'figma-build', 'LICENSE')));
   assert.ok(existsSync(join(sb.paths.skills, 'figma-codegen', 'LICENSE')));
@@ -93,8 +105,21 @@ test('fresh install', async (t) => {
   assert.equal(record.node, add[6], 'install.json names the registered Node');
   assert.equal(record.entry, sb.entry);
   assert.ok(!Number.isNaN(Date.parse(record.installedAt)));
+  // What check compares the plugin with: its version, the verified zip and a digest of its files.
+  assert.deepEqual(record.plugin, {
+    version: VERSION,
+    zipSha256: sb.readLock().figwright.plugin.sha256,
+    digest: folderDigest(sb.paths.plugin),
+  });
 
   assert.ok(stdout.includes(manifest), stdout);
+  if (DIALOG_LINE) {
+    const out = lines(stdout).map((line) => line.trim());
+    const at = out.indexOf(manifest);
+    assert.ok(at > 0, `the manifest path has a line of its own: ${stdout}`);
+    assert.equal(out[at + 1], DIALOG_LINE, 'how to paste the path comes right under it');
+  }
+  assert.doesNotMatch(stdout, /moved|updated from/i, 'a fresh install has nothing to re-import or reopen');
 });
 
 test('install twice is idempotent', async (t) => {
@@ -118,16 +143,15 @@ test('corrupted zip fails cleanly', async (t) => {
   const { code, stdout } = await sb.run(['install']);
   assert.equal(code, 1, stdout);
   assert.match(stdout, /SHA-256 mismatch/);
-  const pluginDir = join(sb.paths.home, 'figwright-plugin', VERSION);
-  assert.ok(!existsSync(pluginDir));
-  assert.deepEqual(readdirOrEmpty(dirname(pluginDir)), [], 'no partial download or unpacked files left');
+  assert.ok(!existsSync(sb.paths.plugin));
+  assert.deepEqual(noTemps(sb.paths.home), [], 'no partial download or unpacked files left');
   assert.equal(sb.claudeCalls().filter(isAdd).length, 0, 'nothing is registered');
 
   // A re-run verifies again and succeeds once the file is right.
   writeFileSync(sb.paths.zip, good);
   const rerun = await sb.run(['install']);
   assert.equal(rerun.code, 0, rerun.stdout);
-  assert.ok(existsSync(join(pluginDir, 'manifest.json')));
+  assert.ok(existsSync(sb.paths.manifest));
 });
 
 test('foreign figwright entry refused', async (t) => {
@@ -311,8 +335,24 @@ test('npm failure is explained', async (t) => {
   assert.equal(code, 1, stdout);
   assert.match(stdout, /^\[error\].*npm/m);
   assert.match(stdout, /registry\.npmjs\.org/);
+  // npm could not connect (ECONNREFUSED) and no proxy variable is set.
+  assert.ok(lines(stdout).some((line) => line.trim() === NO_PROXY_LINE), stdout);
   assert.deepEqual(readdirOrEmpty(join(sb.paths.home, 'mcp')), [], 'no half-installed MCP server');
   assert.equal(sb.claudeCalls().filter(isAdd).length, 0);
+});
+
+test('setup says the MCP server install can take a minute, only when it runs npm', async (t) => {
+  const sb = sandbox(t);
+  const slow = 'Installing the Figwright MCP server. This can take a minute.';
+  const first = await sb.run(['install']);
+  assert.equal(first.code, 0, first.stdout);
+  const out = lines(first.stdout);
+  const at = out.findIndex((line) => line.trim() === slow);
+  assert.ok(at > 0, first.stdout);
+  assert.match(out[at - 1], /^\[ok\] npm: /, 'a detail line under [ok] npm');
+  assert.match(out[at + 1], /^\[done\] Figwright MCP server /, 'right before npm ci runs');
+  const second = await sb.run(['install']);
+  assert.ok(!second.stdout.includes(slow), 'no npm ci, no wait');
 });
 
 test('downloads follow redirects and are verified', async (t) => {
@@ -320,7 +360,7 @@ test('downloads follow redirects and are verified', async (t) => {
   await serveArtifacts(t, sb);
   const { code, stdout } = await sb.run(['install'], { DESIGNMATE_OFFLINE_DIR: undefined });
   assert.equal(code, 0, stdout);
-  assert.ok(existsSync(join(sb.paths.home, 'figwright-plugin', VERSION, 'manifest.json')));
+  assert.ok(existsSync(sb.paths.manifest));
   assert.equal(
     readFileSync(join(sb.paths.skills, 'figma-codegen', 'LICENSE'), 'utf8'),
     readFileSync(join(sb.paths.offline, 'files', 'LICENSE'), 'utf8'),
@@ -334,10 +374,12 @@ test('download failure is explained', async (t) => {
   assert.equal(code, 1, stdout);
   assert.ok(stdout.includes(lock.figwright.plugin.url), stdout);
   assert.match(stdout, /ask IT to allow github\.com, \*\.githubusercontent\.com and registry\.npmjs\.org/);
-  assert.deepEqual(readdirOrEmpty(join(sb.paths.home, 'figwright-plugin')), []);
+  assert.ok(!stdout.includes(NO_PROXY_LINE), 'the server answered (HTTP 404), so it is not a proxy problem');
+  assert.ok(!existsSync(sb.paths.plugin));
+  assert.deepEqual(noTemps(sb.paths.home), []);
 });
 
-test('download failure with a proxy set explains NODE_USE_ENV_PROXY', async (t) => {
+test('download failure with a proxy set explains the proxy line for this Node', async (t) => {
   const sb = sandbox(t);
   // A closed local port: the download fails at once, with no outside network.
   const server = createServer();
@@ -354,17 +396,22 @@ test('download failure with a proxy set explains NODE_USE_ENV_PROXY', async (t) 
   assert.equal(direct.code, 1, direct.stdout);
   assert.match(direct.stdout, /ask IT to allow/);
   assert.doesNotMatch(direct.stdout, /NODE_USE_ENV_PROXY/, 'no proxy variable, no proxy line');
+  // It could not connect and no proxy is set: a proxy set only in the system settings is likely.
+  assert.ok(lines(direct.stdout).some((line) => line.trim() === NO_PROXY_LINE), direct.stdout);
 
+  // Node can use a proxy for downloads only from 24.0 and 22.21 on.
+  const expected = nodeHasEnvProxy(process.versions.node) ? PROXY_LINE : OLD_NODE_PROXY_LINE;
   const proxied = await sb.run(['install'], { ...online, HTTPS_PROXY: proxy });
   assert.equal(proxied.code, 1, proxied.stdout);
   const out = lines(proxied.stdout);
   const it = out.findIndex((line) => line.includes('ask IT to allow'));
   assert.ok(it > 0, proxied.stdout);
-  assert.equal((out[it + 1] || '').trim(), PROXY_LINE, 'the proxy line comes right after the IT line');
+  assert.equal((out[it + 1] || '').trim(), expected, 'the proxy line comes right after the IT line');
+  assert.ok(!proxied.stdout.includes(NO_PROXY_LINE), 'a proxy is set');
 
   const enabled = await sb.run(['install'], { ...online, HTTPS_PROXY: proxy, NODE_USE_ENV_PROXY: '1' });
   assert.equal(enabled.code, 1, enabled.stdout);
-  assert.doesNotMatch(enabled.stdout, /NODE_USE_ENV_PROXY/, 'already set, so no proxy line');
+  assert.doesNotMatch(enabled.stdout, /NODE_USE_ENV_PROXY=1 is set too/, 'already set, so no line about setting it');
 });
 
 test('node version gate', async () => {
