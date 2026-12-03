@@ -2,7 +2,7 @@
 
 One theme file drives both Figma and code. Two themes come with Designmate:
 
-- `neutral.tokens.json`: slate greys with a blue-violet primary.
+- `neutral.tokens.json`: slate greys with an indigo primary.
 - `violet.tokens.json`: a purple primary, with green, amber, red and indigo status colours.
 
 Both are light only in v1. Both use the font Inter in Figma. The code font stack is
@@ -39,7 +39,8 @@ Keep every token path. Skills and scripts rely on them. Required paths:
   primary, primary-hover, primary-soft, on-primary, success, success-soft, warning, warning-soft,
   danger, danger-soft, info, info-soft, idle, idle-soft}`
 - `font.family.sans`
-- `type.{display, h1, h2, h3, body, body-strong, small, caption, number}`
+- `type.{display, h1, h2, h3, body, body-strong, small, caption, number, kpi}` (a theme made before
+  `type.kpi` existed still works: KPI figures then use `h1`)
 - `space.{0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16}` (4px steps: 0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64)
 - `radius.{sm, md, lg, xl, full}`, `shadow.{sm, md, lg}`
 

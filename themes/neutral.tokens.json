@@ -1,5 +1,5 @@
 {
-  "$description": "Designmate neutral theme: slate neutrals with a blue-violet primary. Light only.",
+  "$description": "Designmate neutral theme: slate greys with an indigo primary. Light only.",
   "color": {
     "$type": "color",
     "neutral": {
@@ -226,9 +226,9 @@
     "caption": {
       "$value": {
         "fontFamily": "{font.family.sans}",
-        "fontSize": "11px",
+        "fontSize": "12px",
         "fontWeight": 500,
-        "lineHeight": "14px",
+        "lineHeight": "16px",
         "letterSpacing": "0.2px"
       }
     },
@@ -245,6 +245,16 @@
           "tabularNums": true
         }
       }
+    },
+    "kpi": {
+      "$value": {
+        "fontFamily": "{font.family.sans}",
+        "fontSize": "24px",
+        "fontWeight": 600,
+        "lineHeight": "32px",
+        "letterSpacing": "0px"
+      },
+      "$description": "KPI figures. Use with tabular figures."
     }
   },
   "space": {

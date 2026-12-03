@@ -13,7 +13,7 @@ const ROLES = [
   'success-soft', 'warning', 'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft',
   'idle', 'idle-soft',
 ];
-const TYPES = ['display', 'h1', 'h2', 'h3', 'body', 'body-strong', 'small', 'caption', 'number'];
+const TYPES = ['display', 'h1', 'h2', 'h3', 'body', 'body-strong', 'small', 'caption', 'number', 'kpi'];
 const SPACES = ['0', '1', '2', '3', '4', '5', '6', '8', '10', '12', '16'];
 const SIZES = ['sm', 'md', 'lg', 'xl', 'full'];
 
@@ -78,6 +78,17 @@ for (const name of ['neutral', 'violet']) {
 
   test(`${name}: number type uses tabular numbers`, () => {
     assert.equal(theme.tokens.get('type.number').extensions?.designmate?.tabularNums, true);
+  });
+
+  // designmate-screens allows no text under 12 px, so no text style may start below it.
+  test(`${name}: no type token is under 12px`, () => {
+    const types = [...theme.tokens].filter(([p]) => p.startsWith('type.'));
+    assert.ok(types.length >= TYPES.length, `found ${types.length} type tokens`);
+    for (const [p, tok] of types) {
+      const size = tok.value.fontSize;
+      assert.match(size, /^\d+(\.\d+)?px$/, `${p} fontSize is ${size}`);
+      assert.ok(parseFloat(size) >= 12, `${p} is ${size}, under 12px`);
+    }
   });
 }
 
