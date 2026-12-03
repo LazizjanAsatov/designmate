@@ -7,7 +7,7 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 
 - [ ] Left edges line up: titles, filters, table and cards share the same left edge.
 - [ ] Items in a row share a baseline or a centre line. Buttons and inputs in a row have the same height.
-- [ ] Content sits on the 12-column grid. Tiles and cards span whole columns.
+- [ ] Content sits on the 12-column grid, which is on the content area when there is a sidebar. Tiles and cards span whole columns.
 - [ ] Amount columns and their headers are right-aligned. Text columns are left-aligned.
 
 ## 2. Spacing rhythm
@@ -19,15 +19,15 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 
 ## 3. Hierarchy
 
-- [ ] There is one clear primary action, and it is a Primary Button.
-- [ ] One `h1`. The first thing the eye lands on is the most important thing.
+- [ ] There is one clear primary action, and it is a Primary Button. One Primary per view, states included: an Empty or Error state's action is a Secondary when the page shows a Primary.
+- [ ] One `h1`, the page title. KPI figures use `Designmate/kpi`, not `h1`. The first thing the eye lands on is the most important thing.
 - [ ] Hierarchy comes from the type styles and from weight, not from many colours.
 - [ ] Secondary text uses `role/text-secondary`. Nothing important uses `role/text-tertiary`.
 - [ ] Primary colour appears only on the primary action, the active nav item, selection and links.
 
 ## 4. Contrast and access
 
-- [ ] Text is at least 4.5 to 1 against its background (3 to 1 for large text and meaningful icons and borders).
+- [ ] Text is at least 4.5 to 1 against its background (3 to 1 for large text and meaningful icons and borders). Disabled controls are exempt.
 - [ ] No text under 12 px.
 - [ ] Controls are at least 32 by 32 (44 by 44 for touch), and neighbours have a gap.
 - [ ] Status is shown with text or an icon as well as colour.
@@ -38,7 +38,7 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 - [ ] Nothing is clipped, cut off, or overlapping. Long names and long numbers still fit or truncate with an ellipsis.
 - [ ] Text does not wrap in a place where it breaks the layout (buttons, badges, table cells).
 - [ ] The frame has no unexplained empty areas or stray layers off the frame.
-- [ ] The data is realistic, with no placeholder text. Dates, amounts and names are plausible.
+- [ ] The data is realistic but made up: invented company and people names, and no real companies, banks, card networks or payment processors. No placeholder text. Dates and amounts are plausible.
 - [ ] Empty, loading and error states exist for every table or list.
 
 ## 6. Token use
@@ -52,4 +52,4 @@ with `get_design_context`. Mark each line pass or fail. Fix every fail, then scr
 ## Report after the loop
 
 Say how many passes you made. For each checklist heading, say pass, fixed, or still open (with the
-reason). Name what the tools could not express. Say which data is made up.
+reason). Name what the tools could not express. Say that the data is made up.
