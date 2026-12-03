@@ -57,7 +57,7 @@ Ping Figma to check the connection, then tell me the name of the open file.
 
 If Claude answers with the file name, you are connected.
 
-Claude Code asks for your permission before Claude uses a Figwright tool, and asks again each time until you choose the "don't ask again" option for that tool. The design-system skill uses about 40 tools, so you may want to allow them all at once: type `/permissions` in Claude Code, add an allow rule, and enter `mcp__figwright`. Save it in your user settings to allow them in every project. Setup does not allow them for you, because that choice is yours.
+Claude Code asks for your permission before Claude uses a Figwright tool, and asks again each time until you choose the "don't ask again" option for that tool. The design-system skill uses more than 40 tools, so you may want to allow them all at once: type `/permissions` in Claude Code, add an allow rule, and enter `mcp__figwright`. Save it in your user settings to allow them in every project. Setup does not allow them for you, because that choice is yours.
 
 ## 5. Build the design system
 
@@ -68,6 +68,8 @@ Use the designmate-system skill to build the design system in this file with the
 ```
 
 Use `neutral` instead of `violet` for the plain default. Running it again updates what is there. It does not make duplicates.
+
+Keep the Figma window visible, not minimized or covered, while Claude builds the design system or a screen. Figma slows text writes to about one a minute when its window is hidden.
 
 ## 6. Design a screen
 

@@ -53,7 +53,7 @@ Use the designmate-screens skill to design a one-page monthly report for Novembe
 ### 8. Empty, loading and error states
 
 ```
-Take the Payouts page in this file and, using the designmate-screens skill, add three more frames next to it: one empty state (no payouts yet), one loading state, and one error state with a Retry button.
+Take the Payouts page in this file and, using the designmate-screens skill, add three more frames next to it: one empty state (no payouts yet), one loading state, and one error state with a "Try again" button.
 ```
 
 ### 9. A settings screen

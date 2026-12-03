@@ -36,14 +36,19 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Check
 node scripts/list-tools.mjs
 ```
 
-   It starts the server, lists its tools and stops it; Figma does not need to be open. It writes `tests/fixtures/figwright-tools-<version>.txt`. Delete the old version's file with `git rm`. Read the diff of the names: the skills test in the next step fails if a Designmate skill names a tool that is gone.
-4. **Run the Node tests:**
+   It starts the server, lists its tools and stops it; Figma does not need to be open. It writes `tests/fixtures/figwright-tools-<version>.txt`. Delete the old version's file with `git rm`. Read the diff of the names: the skills test in step 5 fails if a Designmate skill names a tool that is gone.
+4. **Update the files that name the version:** `README.md` ("What you get" and the table of what gets installed where) and `NOTICE.md` ("Version used"). Then search for the old version, `git grep -n -F "<old version>"`, and update anything else that names it. These hits stay:
+   - The dated spec and plan in `docs/superpowers/`.
+   - The usage example in `scripts/update-lock.mjs`.
+   - `tests/setup/helpers.mjs` lines 31 and 177, and the comment in `tests/setup/upgrade.test.mjs` that names the same version. The setup tests make their own lock from that version, so it need not change. If you change it, change the two lines and the comment together.
+   - The two `figwright-notes.md` files, which step 7 updates.
+5. **Run the Node tests:**
 
 ```
 npm test
 ```
 
-5. **Run the wrapper tests.** `npm test` does not run them. On Windows (`-File` runs the test in its own PowerShell, so its environment changes do not stay in yours):
+6. **Run the wrapper tests.** `npm test` does not run them. On Windows (`-File` runs the test in its own PowerShell, so its environment changes do not stay in yours):
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/wrappers/setup-ps1.test.ps1
@@ -55,10 +60,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/wrappers/setup-ps1.tes
 bash tests/wrappers/setup-sh.test.sh
 ```
 
-6. **Update the files that name the version:** `README.md` ("What you get" and the table of what gets installed where) and `NOTICE.md` ("Version used"). Then search for the old version, `git grep -n -F "<old version>"`, and update anything else that names it.
-7. **Test in Figma.** Close the Figwright plugin and open it again (you do not import it again), start a new Claude Code session, ping, build the design system with `violet`, build one sample screen, and run the design system again to confirm it updates and does not duplicate. Look at the screenshots. Then uninstall and install again: both should be clean. Have a Mac teammate run `bash setup.sh` and `bash setup.sh --check` before you announce it.
-8. **Commit** `designmate.lock.json`, `mcp/`, the new fixture (and the removal of the old one), and the files from step 6.
-9. **Tell teammates to update**, with the steps in the guide's [Update Designmate](GUIDE.md#update-designmate) section: get the new Designmate folder, run setup again, close and reopen the Figwright plugin in Figma, and start a new Claude Code session. They do not import the plugin again: its folder stays the same.
+7. **Re-check the Figwright notes.** Each Designmate skill has a copy of `references/figwright-notes.md`, which says how Figwright's tools behaved in a real Figma file. Open a new, blank Figma file, run the Figwright plugin in it, start a new Claude Code session, and re-test these:
+   - `get_fonts`, first, while the file is still blank: does it still list no fonts? The designmate-system skill's step 3 (Fonts) and its `references/variables.md` rely on this.
+   - Batch timeouts: does a batch that answers with a timeout still run on in Figma? A batch of 10 text writes, sent while the Figma window is minimized, is likely to time out.
+   - `create_text` names: is a `name` still ignored?
+   - `create_vector` default strokes: does a new vector still get a 1 px black stroke?
+   - The `reorder_nodes` index: within one parent, does a move to a later index still land one place early?
+
+   Change both copies the same way, and put the new version and month in their opening paragraph. Remove a note that no longer holds. Run `npm test` again: it checks that the two copies match. Then run setup again, so the installed skills get the new notes.
+8. **Test in Figma.** Close the Figwright plugin and open it again (you do not import it again), start a new Claude Code session, ping, build the design system with `violet`, build one sample screen, and run the design system again to confirm it updates and does not duplicate. Look at the screenshots. Then uninstall and install again: both should be clean. Have a Mac teammate run `bash setup.sh` and `bash setup.sh --check` before you announce it.
+9. **Commit** `designmate.lock.json`, `mcp/`, the new fixture (and the removal of the old one), the files from step 4, and both `figwright-notes.md` files.
+10. **Tell teammates to update**, with the steps in the guide's [Update Designmate](GUIDE.md#update-designmate) section: get the new Designmate folder, run setup again, close and reopen the Figwright plugin in Figma, and start a new Claude Code session. They do not import the plugin again: its folder stays the same.
 
 ## Never commit Figwright's files
 
@@ -70,4 +82,4 @@ No company, person or processor names, and no logos. The only names are Figwrigh
 
 ## Tests
 
-`npm test` runs the Node tests: every `*.test.mjs` file. The two wrapper tests are separate commands (step 5 above). Tests never touch the real `~/.claude`, `~/.claude.json` or `~/.designmate`: they point the `DESIGNMATE_*` settings at temporary folders. No test starts the real Figwright server: the `list-tools` test uses a fake one. The docs test checks that every relative link in the README and in `docs/` resolves.
+`npm test` runs the Node tests: every `*.test.mjs` file. The two wrapper tests are separate commands (step 6 above). Tests never touch the real `~/.claude`, `~/.claude.json` or `~/.designmate`: they point the `DESIGNMATE_*` settings at temporary folders. No test starts the real Figwright server: the `list-tools` test uses a fake one. The docs test checks that every relative link in the README and in `docs/` resolves.
