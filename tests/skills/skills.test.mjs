@@ -119,9 +119,19 @@ test('required reference files exist', () => {
   for (const rel of [
     'designmate-system/references/variables.md',
     'designmate-system/references/components.md',
+    'designmate-system/references/figwright-notes.md',
     'designmate-screens/references/patterns.md',
     'designmate-screens/references/checklist.md',
+    'designmate-screens/references/figwright-notes.md',
   ]) {
     assert.ok(fs.existsSync(path.join(skillsDir, rel)), `${rel} exists`);
   }
+});
+
+// Each skill is installed on its own, so each carries a copy of the notes. Edit both the same way.
+test('the two figwright-notes.md files are byte-identical', () => {
+  const [system, screens] = SKILLS.map((name) =>
+    fs.readFileSync(path.join(skillsDir, name, 'references', 'figwright-notes.md')),
+  );
+  assert.ok(system.equals(screens), 'skills/*/references/figwright-notes.md differ: make both copies the same');
 });
