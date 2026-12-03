@@ -1,0 +1,13 @@
+{
+  "name": "designmate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Design in Figma with Claude Code: one-command Figwright setup, themes and design skills.",
+  "license": "MIT",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "figwright": {
+    "version": "0.8.1",
+    "commit": "276adde5f4ed1452e6650b23ce2d40ef556dfb2a",
+    "plugin": {
+      "url": "https://github.com/awdr74100/figwright/releases/download/v0.8.1/figwright-plugin-v0.8.1.zip",
+      "bytes": 204583,
+      "sha256": "6934ba90a387bda2983c1cb2e44aa13c2bce37a23c054e8c7895a36754d36c26"
+    },
+    "files": {
+      "baseUrl": "https://raw.githubusercontent.com/awdr74100/figwright/276adde5f4ed1452e6650b23ce2d40ef556dfb2a/",
+      "entries": [
+        {
+          "path": "LICENSE",
+          "bytes": 1069,
+          "sha256": "596f04ba93da8a848340599a9fafbbda8859d45a4087fd19c220bf16640c4d8f"
+        },
+        {
+          "path": "skills/figma-build/SKILL.md",
+          "bytes": 11032,
+          "sha256": "303f697aa6d42eee545ad043c7533fa800202f4eb0ae1bac34dabf60567a1db8"
+        },
+        {
+          "path": "skills/figma-build/references/assemble-screens.md",
+          "bytes": 6514,
+          "sha256": "76dff3086ff807c2c79140c26cd65d37f6fed6dd7b5882efc1a677cc39fb6261"
+        },
+        {
+          "path": "skills/figma-build/references/author-design-system.md",
+          "bytes": 11855,
+          "sha256": "4b90469ae627394f4b5b9793697f337b2450a2839ddd4ef7f5360cab2f416816"
+        },
+        {
+          "path": "skills/figma-build/references/motion.md",
+          "bytes": 8916,
+          "sha256": "d4c25c6a7473f2195c252da8f22d386db7e2d890c4fd836f156a6eef89636d22"
+        },
+        {
+          "path": "skills/figma-build/references/write-rules.md",
+          "bytes": 32923,
+          "sha256": "897caf1c8d4e82b570b5430167538f624d1e6c627ae95c2ebe3a5439f2f4cde2"
+        },
+        {
+          "path": "skills/figma-codegen/SKILL.md",
+          "bytes": 17596,
+          "sha256": "6e31662c85bf72032a2c65cf1863bb6d04ebf7bb1cb717f64ab420c8881f4a23"
+        },
+        {
+          "path": "skills/figma-codegen/references/assets-and-icons.md",
+          "bytes": 5375,
+          "sha256": "5588d6e68f5ad2eda600f63e3f65a9750c3bacae780c92ab4a0beb273501aad2"
+        },
+        {
+          "path": "skills/figma-codegen/references/grounding.md",
+          "bytes": 50533,
+          "sha256": "067819fd621f23c73908f5610e2099e95846bfca48d8f3e2d83f20e27917a927"
+        },
+        {
+          "path": "skills/figma-codegen/references/motion.md",
+          "bytes": 9427,
+          "sha256": "cdf5ae7473ead1b5358b1206cddc5d602961b3379997756127c8eba4c305ae56"
+        },
+        {
+          "path": "skills/figma-codegen/references/responsive.md",
+          "bytes": 5187,
+          "sha256": "5f82532bedadc21cbd9afc1d363ec5b25ab0f42a17b06da3727551f4606576c0"
+        },
+        {
+          "path": "skills/figma-codegen/references/stylesheets.md",
+          "bytes": 6168,
+          "sha256": "ed7f710875918c03c8cdc56b4a1e1d85cda051c43e5fed12ab86905428731e31"
+        },
+        {
+          "path": "skills/figma-codegen/references/verify.md",
+          "bytes": 2326,
+          "sha256": "8ef7cdc3f0fa3840299a31f0458e77c445354b37c70de158032e222ec06e22e1"
+        }
+      ]
+    }
+  }
+}

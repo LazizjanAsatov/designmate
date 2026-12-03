@@ -1,0 +1,7 @@
+# Store text with LF and check it out with LF everywhere, so scripts and tests behave the same
+# on Windows and macOS. Shell scripts must stay LF: bash fails on CRLF.
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.zip binary

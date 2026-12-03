@@ -1,0 +1,7 @@
+{
+  "name": "designmate-figwright-runtime",
+  "private": true,
+  "dependencies": {
+    "@figwright/mcp": "0.8.1"
+  }
+}
