@@ -50,6 +50,26 @@ run_wrapper v24.15.0 2
 if [ "$CODE" = 2 ]; then pass "exit code passed through"; else fail "exit code passed through" "code=$CODE"; fi
 
 if bash -n "$REPO/setup.sh"; then pass "bash -n"; else fail "bash -n" "syntax error"; fi
+
+# proxy cases: run with a given environment prefix; read what the core saw
+proxy_seen() {
+  ENVLOG="$TMP/env.txt"; : > "$ENVLOG"
+  (
+    unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NODE_USE_ENV_PROXY
+    for kv in ${1+"$@"}; do export "$kv"; done
+    FAKE_NODE_VERSION=v24.15.0 FAKE_NODE_ENV_LOG="$ENVLOG" FAKE_NODE_LOG="$TMP/log2.txt" DESIGNMATE_NODE="$SHIM" \
+      bash "$REPO/setup.sh" < /dev/null > /dev/null 2>&1
+  )
+  SEEN="$(tr -d '\r' < "$ENVLOG")"
+}
+proxy_seen HTTPS_PROXY=http://proxy.invalid:8080
+if [ "$SEEN" = "NODE_USE_ENV_PROXY=1" ]; then pass "proxy set -> 1"; else fail "proxy set -> 1" "seen=[$SEEN]"; fi
+proxy_seen http_proxy=http://proxy.invalid:8080
+if [ "$SEEN" = "NODE_USE_ENV_PROXY=1" ]; then pass "lowercase proxy -> 1"; else fail "lowercase proxy -> 1" "seen=[$SEEN]"; fi
+proxy_seen
+if [ "$SEEN" = "NODE_USE_ENV_PROXY=unset" ]; then pass "no proxy -> unset"; else fail "no proxy -> unset" "seen=[$SEEN]"; fi
+proxy_seen HTTPS_PROXY=http://proxy.invalid:8080 NODE_USE_ENV_PROXY=0
+if [ "$SEEN" = "NODE_USE_ENV_PROXY=0" ]; then pass "user value 0 kept"; else fail "user value 0 kept" "seen=[$SEEN]"; fi
 if [ -f "$REPO/setup.sh" ] && ! grep -q "$(printf '\r')" "$REPO/setup.sh"; then pass "no CR in setup.sh"; else fail "no CR in setup.sh" "CR found or file missing"; fi
 
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS failed"; exit 1; fi

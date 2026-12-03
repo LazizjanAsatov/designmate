@@ -9,9 +9,14 @@ $shim = Join-Path $tmp 'node-shim.cmd'
 $fake = Join-Path $here 'fake-node.mjs'
 Set-Content -Path $shim -Encoding ASCII -Value ('@echo off' + "`r`n" + '"' + $realNode + '" "' + $fake + '" %*')
 $logFile = Join-Path $tmp 'log.txt'
+$envLog = Join-Path $tmp "env.txt"
 $script:fails = 0
 
-function Invoke-Wrapper($version, $exitCode, $nodePath, $wrapperArgs) {
+function Invoke-Wrapper($version, $exitCode, $nodePath, $wrapperArgs, $extraEnv = @{}) {
+    foreach ($n in "HTTPS_PROXY","https_proxy","HTTP_PROXY","http_proxy","NODE_USE_ENV_PROXY") { Remove-Item "Env:$n" -ErrorAction SilentlyContinue }
+    foreach ($k in $extraEnv.Keys) { Set-Item "Env:$k" $extraEnv[$k] }
+    Set-Content -Path $envLog -Value "" -Encoding ASCII
+    $env:FAKE_NODE_ENV_LOG = $envLog
     Set-Content -Path $logFile -Value '' -Encoding ASCII
     $env:FAKE_NODE_VERSION = $version
     $env:FAKE_NODE_EXIT = [string]$exitCode
@@ -29,13 +34,15 @@ function Invoke-Wrapper($version, $exitCode, $nodePath, $wrapperArgs) {
     $out = $p.StandardOutput.ReadToEnd() + $p.StandardError.ReadToEnd()
     $p.WaitForExit()
     $lines = @(Get-Content -Path $logFile | Where-Object { $_ -ne '' } | ForEach-Object { $_.Replace('\', '/') })
-    return @{ Code = $p.ExitCode; Out = $out; Log = ($lines -join "`n") }
+    $seen = @(Get-Content -Path $envLog | Where-Object { $_ -ne "" }) -join "`n"
+    return @{ Seen = $seen; Code = $p.ExitCode; Out = $out; Log = ($lines -join "`n") }
 }
 
 function Report($name, $ok, $detail) {
     if ($ok) { Write-Host "PASS $name" } else { Write-Host "FAIL $name :: $detail"; $script:fails++ }
 }
 
+try {
 $core = ($repo.Replace('\', '/')) + '/scripts/setup.mjs'
 
 foreach ($v in 'v18.20.4', 'v20.18.1', 'v21.7.3') {
@@ -56,11 +63,31 @@ Report 'node missing' (($r.Code -eq 1) -and $r.Out.Contains('nodejs.org')) "code
 $r = Invoke-Wrapper 'v24.15.0' 2 $shim ''
 Report 'exit code passed through' ($r.Code -eq 2) "code=$($r.Code)"
 
+$r = Invoke-Wrapper 'v24.15.0' 0 $shim '' @{ HTTPS_PROXY = 'http://proxy.invalid:8080' }
+Report 'proxy set -> 1' ($r.Seen -eq 'NODE_USE_ENV_PROXY=1') "seen=[$($r.Seen)]"
+$r = Invoke-Wrapper 'v24.15.0' 0 $shim '' @{ http_proxy = 'http://proxy.invalid:8080' }
+Report 'lowercase proxy -> 1' ($r.Seen -eq 'NODE_USE_ENV_PROXY=1') "seen=[$($r.Seen)]"
+$r = Invoke-Wrapper 'v24.15.0' 0 $shim ''
+Report 'no proxy -> unset' ($r.Seen -eq 'NODE_USE_ENV_PROXY=unset') "seen=[$($r.Seen)]"
+$r = Invoke-Wrapper 'v24.15.0' 0 $shim '' @{ HTTPS_PROXY = 'http://proxy.invalid:8080'; NODE_USE_ENV_PROXY = '0' }
+Report 'user value 0 kept' ($r.Seen -eq 'NODE_USE_ENV_PROXY=0') "seen=[$($r.Seen)]"
+
+# the flag must not leak into the caller's session
+$env:HTTPS_PROXY = 'http://proxy.invalid:8080'
+Remove-Item Env:NODE_USE_ENV_PROXY -ErrorAction SilentlyContinue
+$env:FAKE_NODE_VERSION = 'v24.15.0'; $env:FAKE_NODE_EXIT = '0'; $env:FAKE_NODE_LOG = $logFile; $env:FAKE_NODE_ENV_LOG = $envLog; $env:DESIGNMATE_NODE = $shim
+$leak = & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& '$repo\setup.ps1' | Out-Null; 'flag=[' + `$env:NODE_USE_ENV_PROXY + ']'"
+Remove-Item Env:HTTPS_PROXY -ErrorAction SilentlyContinue
+Report 'no leak into session' (($leak | Select-Object -Last 1) -eq 'flag=[]') "got=[$leak]"
+
 # ASCII only
 $bytes = [IO.File]::ReadAllBytes((Join-Path $repo 'setup.ps1'))
 $bad = @($bytes | Where-Object { $_ -gt 127 }).Count
 Report 'setup.ps1 is ASCII' ($bad -eq 0) "$bad non-ASCII bytes"
 
-Remove-Item -Recurse -Force $tmp
+
+} finally {
+    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}
 if ($script:fails -ne 0) { Write-Host "$($script:fails) failed"; exit 1 }
 Write-Host 'all passed'

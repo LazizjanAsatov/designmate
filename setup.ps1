@@ -72,5 +72,19 @@ $coreArgs = @((Join-Path $root 'scripts\setup.mjs'), $mode)
 if ($Force -and $mode -ne 'check') { $coreArgs += '--force' }
 
 Write-Host ('Running: node scripts/setup.mjs ' + (($coreArgs | Select-Object -Skip 1) -join ' '))
-& $nodeBin @coreArgs
-exit $LASTEXITCODE
+# Node's fetch ignores proxy variables unless this is set. Never override the user's value.
+$setProxyFlag = $false
+$hasProxy = $env:HTTPS_PROXY -or $env:https_proxy -or $env:HTTP_PROXY -or $env:http_proxy
+if ($hasProxy -and -not (Test-Path Env:NODE_USE_ENV_PROXY)) {
+    $env:NODE_USE_ENV_PROXY = '1'
+    $setProxyFlag = $true
+}
+$code = 0
+try {
+    & $nodeBin @coreArgs
+    $code = $LASTEXITCODE
+} finally {
+    # Do not leak into the user's session.
+    if ($setProxyFlag) { Remove-Item Env:NODE_USE_ENV_PROXY -ErrorAction SilentlyContinue }
+}
+exit $code

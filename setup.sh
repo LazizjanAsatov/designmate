@@ -78,6 +78,10 @@ fi
 
 if [ "$MODE" = "check" ]; then FORCE=""; fi  # --force does not apply to check
 echo "Running: node scripts/setup.mjs $MODE${FORCE:+ $FORCE}"
+# Node's fetch ignores proxy variables unless this is set. Never override the user's value.
+if [ -z "${NODE_USE_ENV_PROXY+x}" ] && { [ -n "${HTTPS_PROXY:-}" ] || [ -n "${https_proxy:-}" ] || [ -n "${HTTP_PROXY:-}" ] || [ -n "${http_proxy:-}" ]; }; then
+  export NODE_USE_ENV_PROXY=1
+fi
 set +e
 if [ -n "$FORCE" ]; then
   "$NODE_BIN" "$ROOT/scripts/setup.mjs" "$MODE" "$FORCE"
