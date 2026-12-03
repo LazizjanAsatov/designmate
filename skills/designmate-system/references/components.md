@@ -11,7 +11,7 @@ token in brackets.
 1. Make the main component with `create_component`, named as in the headings below.
 2. Build its parts with auto-layout (`set_auto_layout`). Size with HUG and FILL (`set_layout_props`), not fixed numbers, except where a fixed height is given here.
 3. Bind as you build: `bind_variable_to_paint` for fills and strokes, `bind_variable_to_node` for padding, gap, width, height and corner radius, `apply_style_to_node` for text and shadows.
-4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md`), then `combine_as_variants`. Read the set back to confirm the properties were derived.
+4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md`), then `combine_as_variants`, only when no set with that name exists yet. Read the set back to confirm the properties were derived. To add a variant to an existing set, see "Re-running" in SKILL.md. Never combine components that are already in a set.
 5. Editable text and optional parts become component properties: `add_component_property`, then `bind_component_property`. A property that is declared but not bound does nothing.
 6. Add a one-line description with `set_component_documentation`.
 7. Make the minimum hit area at least 32 high for dense desktop controls, as set below.

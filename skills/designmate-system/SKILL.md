@@ -49,7 +49,7 @@ Match by exact name every time. Never create a second thing with a name that exi
 
 - **Collections and variables:** found by name. Change a value with `set_variable_value`, a name with `rename_variable`, scopes or description with `update_variable`. Do not delete and recreate, because bindings would be lost. A variable that exists in Figma but not in the theme is left alone and listed in the report as "not in theme".
 - **Text and effect styles:** found by name in `get_styles`. Change them with `update_text_style` and `update_effect_style`. Do not create a duplicate and do not delete and recreate (every node using the style would lose it).
-- **Components:** found by name with `get_local_components` on the Components section. If the component exists, read it, and bring its parts back in line with the spec by editing those parts. Never delete a component that has instances. If a variant is missing, add it and combine again as described in references/components.md. If a component cannot be repaired in place, leave it, say why in the report, and ask the user.
+- **Components:** found by name with `get_local_components` on the Components section. If the component exists, read it, and bring its parts back in line with the spec by editing those parts. Never delete a component that has instances. If a variant is missing, add it to the existing set: `clone_node` a variant of that set (the copy lands inside the same set), rename it with variant syntax such as `Variant=Danger, Size=Sm`, and edit it; or build a new component with that name and move it into the set with `reparent_nodes`. Then read the set back with `get_local_components` and confirm the property values. Never call `combine_as_variants` on components that are already in a set: it would make a second set. If a component cannot be repaired in place, leave it, say why in the report, and ask the user.
 - **Page, sections, Specimen:** found by name. The Specimen is rebuilt from the real components each time. Clear its contents (only the Specimen's own frames) and redraw them.
 
 If the theme changed a colour, only variable values change, and all components follow by binding. That is the point of binding everything.
@@ -75,7 +75,7 @@ If the theme changed a colour, only variable values change, and all components f
 - `add_page`, `navigate_to_page`, `create_section` for the page and its sections.
 - `create_variable_collection`, `create_variable`, `set_variable_value`, `update_variable`, `rename_variable`, `set_variable_code_syntax` for the tokens.
 - `create_text_style`, `update_text_style`, `create_effect_style`, `update_effect_style` for the styles.
-- `create_component`, `combine_as_variants`, `add_component_property`, `bind_component_property`, `set_component_documentation` for components.
+- `create_component`, `combine_as_variants` (first build only), `clone_node`, `reparent_nodes`, `add_component_property`, `bind_component_property`, `set_component_documentation` for components.
 - `create_frame`, `create_text`, `set_auto_layout`, `set_layout_props`, `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node`, `create_instance` for building.
 - `batch` for atomic groups of the calls above.
 - `get_screenshot`, `get_design_context` to verify.
