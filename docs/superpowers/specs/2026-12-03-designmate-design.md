@@ -134,6 +134,10 @@ designmate/
    unless forced.
 3. **Plugin**: download `figwright-plugin-v<version>.zip` from the Figwright release, verify its
    SHA-256 against `designmate.lock.json`, unzip to `~/.designmate/figwright-plugin/<version>/`.
+   > **Amendment (final review):** the plugin goes to one stable folder, `~/.designmate/figwright-plugin/`,
+   > replaced in place on upgrade. Figma remembers an imported plugin by its manifest path, so a stable
+   > folder keeps the one import working across upgrades, and no old plugin stays behind to run against
+   > a new server.
 4. **Skills**: download Figwright's source tarball for tag `v<version>`, verify its SHA-256, copy
    `skills/figma-build` and `skills/figma-codegen` (each with Figwright's LICENSE) into
    `~/.claude/skills/`; copy Designmate's two skills there too.
@@ -145,6 +149,8 @@ designmate/
 - **New Figwright version** (maintainer only, in `MAINTAINING.md`): bump `mcp/package.json`,
   regenerate the lock, update both SHA-256s in `designmate.lock.json`, test end to end, commit;
   teammates re-run setup.
+  > **Amendment (final review):** after setup, teammates also close and reopen the Figwright plugin and
+  > start a new Claude Code session. They do not import the plugin again, because its folder is stable.
 
 ### Themes
 

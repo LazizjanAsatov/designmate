@@ -34,11 +34,11 @@ At the end it prints a path to a file called `manifest.json`. Keep that window o
 
 ## 2. Import the plugin into Figma
 
-You only do this once per computer.
+You only do this once per computer. The plugin stays in the same folder, `~/.designmate/figwright-plugin/`, when you update Designmate, so the import keeps working.
 
 1. Open Figma desktop and open any design file.
 2. In the menu, go to Plugins, then Development, then **Import plugin from manifest...**
-3. Choose the `manifest.json` file whose path setup printed.
+3. Choose the `manifest.json` file whose path setup printed. The easiest way is to paste the path: on a Mac, press Cmd+Shift+G in the file dialog, paste the path and press Enter (Finder hides folders whose names start with a dot, such as `.designmate`); on Windows, paste it into the File name box and press Enter.
 
 ## 3. Start a new Claude Code session
 
@@ -56,6 +56,8 @@ Ping Figma to check the connection, then tell me the name of the open file.
 ```
 
 If Claude answers with the file name, you are connected.
+
+Claude Code asks for your permission before Claude uses a Figwright tool, and asks again each time until you choose the "don't ask again" option for that tool. The design-system skill uses about 40 tools, so you may want to allow them all at once: type `/permissions` in Claude Code, add an allow rule, and enter `mcp__figwright`. Save it in your user settings to allow them in every project. Setup does not allow them for you, because that choice is yours.
 
 ## 5. Build the design system
 
@@ -87,6 +89,19 @@ node scripts/build-theme.mjs themes/violet.tokens.json --out out/violet
 
 This writes `tokens.css`, `tailwind-theme.css` and `tokens.py` into `out/violet`. Use `themes/neutral.tokens.json` for the neutral theme. See [themes/README.md](../themes/README.md) for the details.
 
+## Update Designmate
+
+When the maintainer says there is a new version:
+
+1. Get the new Designmate folder: pull it, or download it again in place of the old one.
+2. Run setup again, with the same command as in step 1.
+3. In Figma, close the Figwright plugin and run it again from Plugins, then Development, so it loads the new plugin. You do not import it again.
+4. Start a new Claude Code session, so it uses the new MCP server.
+
+Setup prints the same reminders when it updates Figwright.
+
+Setup replaces its installed copies of the skills in `~/.claude/skills/` each time it runs, so changes made there are lost. To change a Designmate skill, edit the copy in the Designmate folder and run setup again.
+
 ## Check that everything is installed
 
 ```
@@ -109,6 +124,15 @@ Check in this order: (1) the Figwright plugin is running in the Figma file you a
 **Setup says a `figwright` entry already exists.**
 You, or another tool, already added an MCP server called `figwright`, and it is not the one Designmate installs. Setup will not overwrite it silently. If you want Designmate's version, run setup again with `-Force` (Windows) or `--force` (macOS). That replaces the entry.
 
+**Setup or check warns about a `figwright` server for one project.**
+A project can have its own `figwright` server: in a `.mcp.json` file in the project folder (project scope), or added with `claude mcp add` inside that project (local scope). Figwright's own instructions suggest one, so it may be there if you tried Figwright before. In that project it runs instead of Designmate's server, so you may get a different Figwright version there. Setup and check only warn; they change nothing. To use Designmate's server in that project, remove the entry. For local scope, open a terminal in that project folder and run `claude mcp remove figwright -s local`. For project scope, delete the `figwright` entry from the `.mcp.json` file in that folder; if the file is shared in a repository, agree on it with your team first. Then start a new Claude Code session.
+
+**Claude says the Figwright plugin and server versions differ, or tells you to download a plugin.**
+Do not download anything from Figwright's releases page: Designmate installs the version that was tested. Run setup again, then close the Figwright plugin in Figma and open it again. If it still says so, start a new Claude Code session and check that no project has its own `figwright` server (see above).
+
+**Figma says a plugin with this ID already exists, or lists Figwright twice.**
+This can happen once, if you imported the plugin from the folder an earlier Designmate used (`~/.designmate/figwright-plugin/<version>/`). Setup warns about it when it moves the plugin. Remove the old one under Plugins > Manage plugins, then import again from the path setup printed.
+
 **Setup says Node is too old or missing.**
 Install Node 20.19 or later in the 20 line, or Node 22.12 or later (not 21, and not 22.0 to 22.11), from https://nodejs.org. Open a new terminal and run `node --version` to confirm. Then run setup again.
 
@@ -124,7 +148,10 @@ For check or uninstall, use `check` or `uninstall` in place of `install`. Add `-
 **Setup cannot download anything.**
 Your network may block it. Ask IT to allow `github.com`, `*.githubusercontent.com` and `registry.npmjs.org`. Setup only uses those three.
 
-If your computer uses a proxy (it sets `HTTPS_PROXY` or `HTTP_PROXY`), the setup scripts make Node's own downloads use it too, by setting `NODE_USE_ENV_PROXY=1`. npm already uses `HTTPS_PROXY`. If you run `node scripts/setup.mjs` directly instead of the setup script, set `NODE_USE_ENV_PROXY=1` yourself first.
+If your company uses a proxy, ask IT for its address and set `HTTPS_PROXY` to it, then run setup again in the same terminal. In PowerShell: `$env:HTTPS_PROXY = "http://proxy.example.com:8080"`. In Terminal: `export HTTPS_PROXY=http://proxy.example.com:8080`. npm uses it. Node's own downloads (the plugin and Figwright's skills) can use a proxy only on Node 24 or later, or Node 22.21 or later: the setup scripts turn that on by setting `NODE_USE_ENV_PROXY=1`. On an older Node, setup says it cannot use the proxy; install Node 24 LTS (or 22.21 or later), then run setup again. If you run `node scripts/setup.mjs` directly instead of the setup script, set `NODE_USE_ENV_PROXY=1` yourself first.
+
+**Setup says your network probably inspects HTTPS.**
+Some company networks open HTTPS traffic and sign it again with their own certificate. Node does not trust that certificate, so downloads fail with errors such as `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` or `SELF_SIGNED_CERT_IN_CHAIN`. On Node 24.6 or later, or 22.19 or later, set `NODE_USE_SYSTEM_CA=1`, so Node trusts the certificates installed on your computer, where IT usually puts theirs. On any Node, you can instead ask IT for their root certificate as a `.pem` file and set `NODE_EXTRA_CA_CERTS` to its path. Then run setup again in the same terminal. In PowerShell: `$env:NODE_USE_SYSTEM_CA = "1"`. In Terminal: `export NODE_USE_SYSTEM_CA=1`.
 
 **Setup says a download does not match its hash.**
 Do not work around it. Setup stopped on purpose, because the file is not the one that was tested. Try again; if it keeps failing, tell the maintainer.

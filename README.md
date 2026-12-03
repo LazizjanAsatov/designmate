@@ -7,7 +7,7 @@ It is built on [Figwright](https://github.com/awdr74100/figwright), an open-sour
 ## What you get
 
 - One setup command for Windows and one for macOS. Safe to run again.
-- A locked copy of Figwright 0.8.1, so an upstream update cannot reach you by surprise.
+- A locked copy of Figwright 0.8.1, so an upstream update cannot reach you by surprise. A project can still have its own `figwright` server (for example in its `.mcp.json`), which runs there instead of Designmate's; setup and check warn you about each one they find.
 - Two themes: `neutral` (the default) and `violet`.
 - A skill that builds a design system (variables, text styles, effect styles, core components) inside your Figma file.
 - A skill with design rules for screens: dashboards, data tables with amounts and statuses, forms and report pages. Claude checks its own screenshots and fixes what it finds.
@@ -43,11 +43,11 @@ When setup ends it prints the path of a plugin file called `manifest.json`. You 
 
 ### Import the plugin into Figma
 
-You do this once.
+You do this once per computer. The plugin stays in the same folder when you update Designmate, so the import keeps working.
 
 1. Open Figma desktop and open any design file.
 2. Go to Plugins, then Development, then **Import plugin from manifest...**
-3. Choose the `manifest.json` path that setup printed.
+3. Choose the `manifest.json` path that setup printed. The easiest way is to paste the path: on a Mac, press Cmd+Shift+G in the file dialog, paste the path and press Enter (Finder hides folders whose names start with a dot, such as `.designmate`); on Windows, paste it into the File name box and press Enter.
 
 ### Start working
 
@@ -59,6 +59,8 @@ You do this once.
 Ping Figma to check the connection, then tell me the name of the open file.
 ```
 
+Claude Code asks for your permission before Claude uses a Figwright tool, and asks again each time until you choose the "don't ask again" option for that tool. To allow every Figwright tool at once, type `/permissions` in Claude Code and add the allow rule `mcp__figwright`; saved in your user settings, it applies to every project. Setup does not allow them for you: that choice is yours.
+
 More ideas are in [docs/PROMPTS.md](docs/PROMPTS.md). A step-by-step walkthrough with troubleshooting is in [docs/GUIDE.md](docs/GUIDE.md).
 
 ## What gets installed, and where
@@ -68,7 +70,7 @@ Everything lives in your home folder. Nothing is installed system-wide.
 | What | Where |
 |---|---|
 | Figwright's MCP server (locked version) | `~/.designmate/mcp/0.8.1/` |
-| Figwright's Figma plugin | `~/.designmate/figwright-plugin/0.8.1/manifest.json` |
+| Figwright's Figma plugin (one folder that stays the same across updates) | `~/.designmate/figwright-plugin/manifest.json` |
 | A record of what setup did | `~/.designmate/install.json` |
 | Four Claude skills: `figma-build`, `figma-codegen`, `designmate-system`, `designmate-screens` | `~/.claude/skills/` |
 | One MCP server named `figwright`, user scope | your Claude Code settings |
@@ -77,7 +79,7 @@ The `figwright` entry runs Figwright with the Node you used for setup. It does n
 
 If one of the four skills is already installed in a different version (for example your own `figma-build`), setup moves that copy to `~/.claude/designmate-skill-backups/<name>-<yyyymmddHHMMSS>/`, prints a warning and installs Designmate's copy. The backup is outside the skills folder so Claude Code does not load it twice. Uninstall leaves backups where they are and prints where they are.
 
-Setup never edits any other Claude Code setting or MCP server. If a `figwright` entry already exists and is different, setup stops and tells you. Re-run with `-Force` (Windows) or `--force` (macOS) to replace it.
+Setup never edits any other Claude Code setting or MCP server. If your user-wide `figwright` entry already exists and is different, setup stops and tells you. Re-run with `-Force` (Windows) or `--force` (macOS) to replace it. A `figwright` entry for one project (in that project's `.mcp.json`, or added there with `claude mcp add`) runs instead of Designmate's in that project. Setup and check warn about each one they find, and leave it alone. The [guide](docs/GUIDE.md#troubleshooting) says how to remove one.
 
 ## Check and uninstall
 
@@ -102,6 +104,10 @@ node scripts/setup.mjs uninstall
 
 Add `--force` to replace a different `figwright` entry.
 
+## Update Designmate
+
+When there is a new version, get the new Designmate folder and run setup again. Then, in Figma, close the Figwright plugin and open it again, and start a new Claude Code session. You do not import the plugin again. Setup reminds you of both steps when it updates Figwright. Details are in the [guide](docs/GUIDE.md#update-designmate).
+
 ## Themes
 
 Two themes ship in `themes/`:
@@ -123,15 +129,15 @@ This writes three files into `out/violet`: `tokens.css` (CSS variables), `tailwi
 
 There is no telemetry, no account and no server of ours.
 
-- Setup downloads only from Figwright's GitHub release, from Figwright's repository at one fixed commit, and from the npm registry. Every download is checked against the SHA-256 hashes in [designmate.lock.json](designmate.lock.json). If anything differs, setup stops.
-- The Figma plugin talks to Figwright's relay on your own computer (`127.0.0.1:3055`).
+- Setup downloads only from Figwright's GitHub release, from Figwright's repository at one fixed commit, and from the npm registry. The plugin zip and Figwright's files are checked against the SHA-256 hashes in [designmate.lock.json](designmate.lock.json), and npm checks every package against the hashes in [mcp/package-lock.json](mcp/package-lock.json). If anything differs, setup stops.
+- The Figma plugin talks to Figwright's relay on your own computer (`127.0.0.1:3055`). Figwright's plugin manifest also lets it reach any web address, which its tools use to load images from a URL.
 - Claude itself still receives what you and Claude work on, as with any Claude Code session.
 
-If a company network blocks the downloads, ask IT to allow `github.com`, `*.githubusercontent.com` and `registry.npmjs.org`.
+If a company network blocks the downloads, ask IT to allow `github.com`, `*.githubusercontent.com` and `registry.npmjs.org`. Proxies, and networks that inspect HTTPS, are covered in the [guide](docs/GUIDE.md#troubleshooting).
 
 ## For maintainers
 
-Notes on moving to a new Figwright version are in [docs/MAINTAINING.md](docs/MAINTAINING.md). Run the tests with `npm test`.
+How to move to a new Figwright version, and every test command, is in [docs/MAINTAINING.md](docs/MAINTAINING.md). `npm test` runs the Node tests; the two wrapper tests are separate commands listed there.
 
 ## Credits
 

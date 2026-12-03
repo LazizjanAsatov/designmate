@@ -47,7 +47,7 @@ Use the designmate-screens skill to design a "New invoice" form: customer, invoi
 ### 7. A report page
 
 ```
-Use the designmate-screens skill to design a one-page monthly report for November: a title, a short summary sentence, three KPI tiles, a table of the top 8 merchants with volume and share, and a note at the bottom. Make up the numbers. Use the neutral theme.
+Use the designmate-screens skill to design a one-page monthly report for November: a title, a short summary sentence, three KPI tiles, a table of the top 8 merchants with volume and share, and a note at the bottom. Make up the numbers.
 ```
 
 ### 8. Empty, loading and error states
@@ -71,13 +71,15 @@ Look at the selected frame in Figma. Check it against the designmate-screens che
 ### 11. Turn a design into code
 
 ```
-Use the figma-codegen skill to build the selected frame as a React component with Tailwind. Use the CSS variables from out/violet/tailwind-theme.css for colours and spacing instead of fixed values.
+Use the figma-codegen skill to build the selected frame as a React component with Tailwind. Use the colour names from out/violet/tailwind-theme.css instead of fixed colours. For spacing, use Tailwind's default spacing steps, which match the theme's 4 px scale, or the --dm-space-* variables from out/violet/tokens.css.
 ```
 
-Make the theme files first with `node scripts/build-theme.mjs themes/violet.tokens.json --out out/violet`.
+Make the theme files first with `node scripts/build-theme.mjs themes/violet.tokens.json --out out/violet`, and load both `tokens.css` and `tailwind-theme.css` in the app.
 
 ### 12. Match a desktop app's colours
 
 ```
-Read themes/README.md and the colour constants in this project. Make a table that maps each constant to the closest theme role, and mark any colour that has no match.
+Read <Designmate folder>/themes/README.md and the colour constants in this project. Make a table that maps each constant to the closest theme role, and mark any colour that has no match.
 ```
+
+Run this in your app's project. `themes/README.md` is only in the Designmate folder, so replace `<Designmate folder>` with that folder's full path.
