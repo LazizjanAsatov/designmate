@@ -9,12 +9,17 @@ const skillsDir = path.join(root, 'skills');
 const SKILLS = ['designmate-system', 'designmate-screens'];
 const TOOL_SHAPE = /^[a-z]+(_[a-z0-9]+)+$/;
 
+// The tool names of the locked Figwright version, written by scripts/list-tools.mjs.
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'designmate.lock.json'), 'utf8')).figwright;
+const fixture = path.join(root, 'tests', 'fixtures', `figwright-tools-${version}.txt`);
 const tools = new Set(
-  fs
-    .readFileSync(path.join(root, 'tests', 'fixtures', 'figwright-tools-0.8.1.txt'), 'utf8')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean),
+  fs.existsSync(fixture)
+    ? fs
+        .readFileSync(fixture, 'utf8')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : [],
 );
 
 const read = (p) => fs.readFileSync(p, 'utf8');
@@ -42,8 +47,12 @@ function frontmatter(text) {
 
 const backticked = (text) => [...text.matchAll(/`([^`\r\n]+)`/g)].map((m) => m[1].trim());
 
-test('the tool fixture has 147 names', () => {
-  assert.equal(tools.size, 147);
+test(`the tool fixture for Figwright ${version} is there`, () => {
+  assert.ok(
+    fs.existsSync(fixture),
+    `${path.relative(root, fixture)} is missing. Run setup, then node scripts/list-tools.mjs (docs/MAINTAINING.md).`,
+  );
+  assert.ok(tools.size >= 100, `only ${tools.size} tool names`);
 });
 
 for (const name of SKILLS) {

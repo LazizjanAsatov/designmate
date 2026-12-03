@@ -3,7 +3,7 @@
 // makeSandbox() builds a fresh folder under the system temp dir with:
 //   repo/      a fake repo root: copies of scripts/setup.mjs, scripts/setup/ and the real mcp/,
 //              plus tiny fake skills/ and themes/ (the real ones are written by other tasks)
-//   offline/   fake Figwright artifacts: a real small plugin zip and 13 small files
+//   offline/   fake Figwright artifacts: a real small plugin zip and a small file per locked path
 //   designmate.lock.json  a lock that matches those fake artifacts
 //   bin/       a fake `claude` and a fake `npm`
 //   user/      where setup installs to
@@ -192,7 +192,7 @@ function makeFakeRepo(repo) {
 }
 
 // Fake Figwright artifacts in an offline folder, laid out as DESIGNMATE_OFFLINE_DIR expects,
-// and a lock that matches them. File paths come from the real lock (13 files).
+// and a lock that matches them. File paths come from the real lock.
 function makeArtifacts(base, offline) {
   const realLock = JSON.parse(readFileSync(join(REPO, 'designmate.lock.json'), 'utf8'));
   const commit = 'f'.repeat(40);
