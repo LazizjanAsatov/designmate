@@ -1,0 +1,76 @@
+# Designmate setup for Windows. Checks Node, then runs the setup core.
+# Usage: .\setup.ps1 [-Check] [-Uninstall] [-Force] [-Yes]
+param(
+    [switch]$Check,
+    [switch]$Uninstall,
+    [switch]$Force,
+    [switch]$Yes
+)
+
+$root = $PSScriptRoot
+$nodeBin = $env:DESIGNMATE_NODE
+if (-not $nodeBin) { $nodeBin = 'node' }
+$nodeUrl = 'https://nodejs.org/en/download'
+
+$mode = 'install'
+if ($Check) { $mode = 'check' }
+if ($Uninstall) { $mode = 'uninstall' }
+
+# Offer to install Node with winget, only when a person is at the keyboard.
+function Offer-NodeInstall {
+    $interactive = -not [Console]::IsInputRedirected
+    if ($interactive -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+        $answer = 'n'
+        if ($Yes) {
+            $answer = 'y'
+        } else {
+            $answer = Read-Host 'Install Node now with winget? [y/N]'
+        }
+        if ($answer -match '^(y|yes)$') {
+            Write-Host 'Running: winget install --id OpenJS.NodeJS.LTS -e --source winget'
+            & winget install --id OpenJS.NodeJS.LTS -e --source winget
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host '[error] winget could not install Node.'
+                exit 1
+            }
+            Write-Host '[done] Node is installed. Open a new terminal and run setup.ps1 again.'
+            exit 1
+        }
+    }
+    Write-Host "Install Node 20.19 or newer (or 22.12 or newer) from $nodeUrl"
+    Write-Host 'Then open a new terminal and run setup.ps1 again.'
+    exit 1
+}
+
+if (-not (Get-Command $nodeBin -ErrorAction SilentlyContinue)) {
+    Write-Host '[missing] Node is not installed.'
+    Offer-NodeInstall
+}
+
+$version = ''
+try { $version = (& $nodeBin --version | Select-Object -First 1) } catch { $version = '' }
+$major = 0
+$minor = 0
+if ("$version" -match '^v?(\d+)\.(\d+)') {
+    $major = [int]$Matches[1]
+    $minor = [int]$Matches[2]
+}
+
+$ok = $false
+if ($major -eq 20 -and $minor -ge 19) { $ok = $true }
+if ($major -eq 22 -and $minor -ge 12) { $ok = $true }
+if ($major -gt 22) { $ok = $true }
+
+if (-not $ok) {
+    $shown = "$version".Trim()
+    if (-not $shown) { $shown = 'unknown' }
+    Write-Host "[wrong] Node $shown is not supported. Designmate needs Node 20.19 or newer, or 22.12 or newer."
+    Offer-NodeInstall
+}
+
+$coreArgs = @((Join-Path $root 'scripts\setup.mjs'), $mode)
+if ($Force -and $mode -ne 'check') { $coreArgs += '--force' }
+
+Write-Host ('Running: node scripts/setup.mjs ' + (($coreArgs | Select-Object -Skip 1) -join ' '))
+& $nodeBin @coreArgs
+exit $LASTEXITCODE
