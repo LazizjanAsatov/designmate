@@ -21,8 +21,10 @@ Use `neutral` for the plain default theme. Running this again updates the design
 ### 3. Update after a theme change
 
 ```
-I edited themes/violet.tokens.json. Use the designmate-system skill to update the design system in this file from it, and tell me exactly what changed.
+I edited themes/violet.tokens.json in this repository. Use the designmate-system skill to update the design system in this file from that theme file (give it the full path to the file), and tell me exactly what changed.
 ```
+
+Setup copies the themes into the skill when it installs. Editing the repository file alone changes nothing, so give the skill the path as above, or run setup again after editing.
 
 ### 4. A reconciliation dashboard
 

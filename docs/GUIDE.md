@@ -6,7 +6,7 @@ This guide takes you from nothing to a first design in Figma, one step at a time
 
 You need three things:
 
-1. **Node**, version 20.19 or newer, or 22.12 or newer. Node 21 does not work. To see what you have, open a terminal and type `node --version`. If it says "not found", get Node from https://nodejs.org (choose the LTS version).
+1. **Node**, version 20.19 or later in the 20 line, or 22.12 or later. Node 21 and Node 22.0 to 22.11 are not supported. To see what you have, open a terminal and type `node --version`. If it says "not found", get Node from https://nodejs.org (choose the LTS version).
 2. **Claude Code**, the `claude` command. Type `claude --version` to check.
 3. **Figma desktop**, the app. The browser version cannot run this plugin.
 
@@ -110,7 +110,7 @@ Check in this order: (1) the Figwright plugin is running in the Figma file you a
 You, or another tool, already added an MCP server called `figwright`, and it is not the one Designmate installs. Setup will not overwrite it silently. If you want Designmate's version, run setup again with `-Force` (Windows) or `--force` (macOS). That replaces the entry.
 
 **Setup says Node is too old or missing.**
-Install Node 20.19 or newer, or 22.12 or newer (not 21), from https://nodejs.org. Open a new terminal and run `node --version` to confirm. Then run setup again.
+Install Node 20.19 or later in the 20 line, or Node 22.12 or later (not 21, and not 22.0 to 22.11), from https://nodejs.org. Open a new terminal and run `node --version` to confirm. Then run setup again.
 
 **Windows says running scripts is disabled.**
 Use the command in this guide exactly as written. It includes `-ExecutionPolicy Bypass`, which allows this one script. If your company blocks even that, skip the script and run the core directly:
@@ -124,8 +124,13 @@ For check or uninstall, use `check` or `uninstall` in place of `install`. Add `-
 **Setup cannot download anything.**
 Your network may block it. Ask IT to allow `github.com`, `*.githubusercontent.com` and `registry.npmjs.org`. Setup only uses those three.
 
+If your computer uses a proxy (it sets `HTTPS_PROXY` or `HTTP_PROXY`), the setup scripts make Node's own downloads use it too, by setting `NODE_USE_ENV_PROXY=1`. npm already uses `HTTPS_PROXY`. If you run `node scripts/setup.mjs` directly instead of the setup script, set `NODE_USE_ENV_PROXY=1` yourself first.
+
 **Setup says a download does not match its hash.**
 Do not work around it. Setup stopped on purpose, because the file is not the one that was tested. Try again; if it keeps failing, tell the maintainer.
+
+**Where did my own `figma-build` skill go?**
+If you already had a different version of one of the four skills, setup did not delete it. It moved your copy to `~/.claude/designmate-skill-backups/<name>-<yyyymmddHHMMSS>/` (for example `figma-build-20261203141500`), printed a warning, and installed Designmate's copy. The backup is outside the skills folder so Claude Code does not load it twice. To get yours back, uninstall Designmate, then copy your folder from the backup into `~/.claude/skills/`. Uninstall leaves backups alone and prints where they are.
 
 **The `claude` command is not found.**
 Install Claude Code first, then run setup again.

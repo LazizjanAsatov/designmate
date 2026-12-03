@@ -17,7 +17,7 @@ It works on the free Figma plan.
 
 ## What you need
 
-- Node 20.19 or newer, or Node 22.12 or newer. Node 21 does not work.
+- Node 20.19 or later in the 20 line, or Node 22.12 or later. Node 21 and Node 22.0 to 22.11 are not supported.
 - Claude Code (the `claude` command).
 - Figma desktop (the app, not the browser).
 
@@ -74,6 +74,8 @@ Everything lives in your home folder. Nothing is installed system-wide.
 | One MCP server named `figwright`, user scope | your Claude Code settings |
 
 The `figwright` entry runs Figwright with the Node you used for setup. It does not use `npx`. That is on purpose: `npx` fetches the newest versions each time, and Designmate wants every machine to run exactly the version that was tested. Setup installs from a lock file, so Figwright's dependencies are locked too.
+
+If one of the four skills is already installed in a different version (for example your own `figma-build`), setup moves that copy to `~/.claude/designmate-skill-backups/<name>-<yyyymmddHHMMSS>/`, prints a warning and installs Designmate's copy. The backup is outside the skills folder so Claude Code does not load it twice. Uninstall leaves backups where they are and prints where they are.
 
 Setup never edits any other Claude Code setting or MCP server. If a `figwright` entry already exists and is different, setup stops and tells you. Re-run with `-Force` (Windows) or `--force` (macOS) to replace it.
 
