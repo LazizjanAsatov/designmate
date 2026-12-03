@@ -70,6 +70,15 @@ for (const name of SKILLS) {
     assert.match(description, /Figma/);
   });
 
+  test(`${name}: its first step stops on Figwright's version notice and never downloads a release`, () => {
+    const text = read(skillFile).replace(/\r\n/g, '\n');
+    const m = text.match(/^## Before you (?:start|design)\n([\s\S]*?)(?=^## )/m);
+    assert.ok(m, 'section "## Before you start" (or "design") exists');
+    assert.match(m[1], /plugin and server versions differ/);
+    assert.match(m[1], /run Designmate's setup again, then close and reopen the Figwright/);
+    assert.match(m[1], /Never download Figwright releases/);
+  });
+
   test(`${name}: "Figwright tools used" lists at least 3 tools`, () => {
     const text = read(skillFile).replace(/\r\n/g, '\n');
     const m = text.match(/^## Figwright tools used\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
