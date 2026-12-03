@@ -1,0 +1,241 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { makeSandbox, readdirOrEmpty, SKILLS, VERSION } from './helpers.mjs';
+
+const NPX_ENTRY = { command: 'npx', args: ['-y', '@figwright/mcp@latest'] };
+const isAdd = (call) => call[0] === 'mcp' && call[1] === 'add';
+const isRemove = (call) => call[0] === 'mcp' && call[1] === 'remove';
+
+function sandbox(t, options) {
+  const sb = makeSandbox(options);
+  t.after(() => sb.cleanup());
+  return sb;
+}
+
+// Serves the sandbox's fake artifacts over local HTTP. The plugin URL redirects first, like
+// GitHub release downloads do.
+async function serveArtifacts(t, sb, { pluginStatus = 200 } = {}) {
+  const server = createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (pathname === `/releases/figwright-plugin-v${VERSION}.zip`) {
+      if (pluginStatus !== 200) res.writeHead(pluginStatus).end();
+      else res.writeHead(302, { location: '/assets/plugin.zip' }).end();
+    } else if (pathname === '/assets/plugin.zip') {
+      res.end(readFileSync(sb.paths.zip));
+    } else if (pathname.startsWith('/raw/')) {
+      const file = join(sb.paths.offline, 'files', ...pathname.slice('/raw/'.length).split('/'));
+      if (existsSync(file)) res.end(readFileSync(file));
+      else res.writeHead(404).end();
+    } else {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const lock = JSON.parse(readFileSync(sb.paths.lock, 'utf8'));
+  lock.figwright.plugin.url = `${base}/releases/figwright-plugin-v${VERSION}.zip`;
+  lock.figwright.files.baseUrl = `${base}/raw/`;
+  writeFileSync(sb.paths.lock, JSON.stringify(lock, null, 2));
+  return lock;
+}
+
+test('fresh install', async (t) => {
+  const sb = sandbox(t);
+  const { code, stdout, stderr } = await sb.run(['install']);
+  assert.equal(code, 0, stdout);
+  assert.equal(stderr, '', 'no warnings or stack traces');
+
+  const manifest = join(sb.paths.home, 'figwright-plugin', VERSION, 'manifest.json');
+  assert.ok(existsSync(manifest));
+  assert.ok(existsSync(join(sb.paths.home, 'figwright-plugin', VERSION, 'dist', 'code.js')));
+  for (const name of SKILLS) assert.ok(existsSync(join(sb.paths.skills, name)), name);
+  assert.ok(existsSync(join(sb.paths.skills, 'figma-build', 'LICENSE')));
+  assert.ok(existsSync(join(sb.paths.skills, 'figma-codegen', 'LICENSE')));
+  assert.ok(existsSync(join(sb.paths.skills, 'designmate-system', 'themes', 'violet.tokens.json')));
+  assert.ok(existsSync(join(sb.paths.skills, 'designmate-system', 'references', 'variables.md')));
+  assert.ok(!existsSync(join(sb.paths.skills, 'designmate-system', 'themes', 'README.md')));
+
+  assert.deepEqual(sb.claudeCalls().at(-1), [
+    'mcp', 'add', '--scope', 'user', 'figwright', '--', process.execPath, sb.entry,
+  ]);
+  assert.deepEqual(sb.npmCalls().map((call) => call.args), [
+    ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
+  ]);
+
+  const record = JSON.parse(readFileSync(join(sb.paths.home, 'install.json'), 'utf8'));
+  assert.deepEqual([...record.skills].sort(), [...SKILLS].sort());
+  assert.equal(record.schema, 1);
+  assert.equal(record.figwright, VERSION);
+  assert.equal(record.node, process.execPath);
+  assert.equal(record.entry, sb.entry);
+  assert.ok(!Number.isNaN(Date.parse(record.installedAt)));
+
+  assert.ok(stdout.includes(manifest), stdout);
+});
+
+test('install twice is idempotent', async (t) => {
+  const sb = sandbox(t);
+  assert.equal((await sb.run(['install'])).code, 0);
+  const second = await sb.run(['install']);
+  assert.equal(second.code, 0, second.stdout);
+  assert.match(second.stdout, /\[skip\].*figwright/);
+  assert.equal(sb.claudeCalls().filter(isAdd).length, 1);
+  assert.equal(sb.npmCalls().length, 1, 'the installed MCP server is reused');
+  assert.deepEqual(readdirSync(sb.paths.skills).filter((name) => name.includes('.backup-')), []);
+});
+
+test('corrupted zip fails cleanly', async (t) => {
+  const sb = sandbox(t);
+  const good = readFileSync(sb.paths.zip);
+  const bad = Buffer.from(good);
+  bad[Math.floor(bad.length / 2)] ^= 0xff;
+  writeFileSync(sb.paths.zip, bad);
+
+  const { code, stdout } = await sb.run(['install']);
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /SHA-256 mismatch/);
+  const pluginDir = join(sb.paths.home, 'figwright-plugin', VERSION);
+  assert.ok(!existsSync(pluginDir));
+  assert.deepEqual(readdirOrEmpty(dirname(pluginDir)), [], 'no partial download or unpacked files left');
+  assert.equal(sb.claudeCalls().filter(isAdd).length, 0, 'nothing is registered');
+
+  // A re-run verifies again and succeeds once the file is right.
+  writeFileSync(sb.paths.zip, good);
+  const rerun = await sb.run(['install']);
+  assert.equal(rerun.code, 0, rerun.stdout);
+  assert.ok(existsSync(join(pluginDir, 'manifest.json')));
+});
+
+test('foreign figwright entry refused', async (t) => {
+  const sb = sandbox(t);
+  sb.writeClaudeJson({ numStartups: 3, mcpServers: { figwright: NPX_ENTRY } });
+  const { code, stdout } = await sb.run(['install']);
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /different 'figwright'/);
+  assert.equal(sb.claudeCalls().filter((call) => isAdd(call) || isRemove(call)).length, 0);
+  assert.deepEqual(sb.readClaudeJson().mcpServers.figwright, NPX_ENTRY);
+  assert.ok(!existsSync(sb.paths.home), 'nothing is installed before refusing');
+});
+
+test('--force replaces it', async (t) => {
+  const sb = sandbox(t);
+  sb.writeClaudeJson({ numStartups: 3, mcpServers: { figwright: NPX_ENTRY } });
+  const { code, stdout } = await sb.run(['install', '--force']);
+  assert.equal(code, 0, stdout);
+  const calls = sb.claudeCalls().filter((call) => isAdd(call) || isRemove(call));
+  assert.deepEqual(calls.map((call) => call[1]), ['remove', 'add']);
+  assert.deepEqual(calls[0], ['mcp', 'remove', 'figwright', '--scope', 'user']);
+  const entry = sb.readClaudeJson().mcpServers.figwright;
+  assert.deepEqual([entry.command, ...entry.args], [process.execPath, sb.entry]);
+});
+
+test('own older entry is updated without --force', async (t) => {
+  const sb = sandbox(t);
+  const older = join(sb.paths.home, 'mcp', '0.8.0', 'node_modules', '@figwright', 'mcp', 'dist', 'index.mjs');
+  sb.writeClaudeJson({ mcpServers: { figwright: { type: 'stdio', command: process.execPath, args: [older], env: {} } } });
+  const { code, stdout } = await sb.run(['install']);
+  assert.equal(code, 0, stdout);
+  assert.deepEqual(sb.claudeCalls().map((call) => call[1]), ['remove', 'add']);
+  assert.deepEqual(sb.readClaudeJson().mcpServers.figwright.args, [sb.entry]);
+});
+
+test('paths with spaces survive', async (t) => {
+  const sb = sandbox(t, { folder: 'Some One' });
+  assert.ok(sb.paths.home.includes('Some One'));
+  assert.ok(sb.env.DESIGNMATE_CLAUDE.includes('Some One'), 'the claude command path has a space too');
+  const { code, stdout, stderr } = await sb.run(['install']);
+  assert.equal(code, 0, stdout);
+  assert.equal(stderr, '');
+
+  const add = sb.claudeCalls().find(isAdd);
+  assert.ok(add.includes(sb.entry), `entry path is one argument: ${JSON.stringify(add)}`);
+  assert.deepEqual(add.slice(-2), [process.execPath, sb.entry]);
+  const entry = sb.readClaudeJson().mcpServers.figwright;
+  assert.deepEqual([entry.command, ...entry.args], [process.execPath, sb.entry]);
+  assert.ok(existsSync(sb.entry));
+});
+
+test('existing different skill is backed up', async (t) => {
+  const sb = sandbox(t);
+  const mine = join(sb.paths.skills, 'figma-build', 'SKILL.md');
+  mkdirSync(dirname(mine), { recursive: true });
+  writeFileSync(mine, 'my own figma-build skill\n');
+
+  const { code, stdout } = await sb.run(['install']);
+  assert.equal(code, 0, stdout);
+  const backups = readdirSync(sb.paths.skills).filter((name) => /^figma-build\.backup-\d{14}$/.test(name));
+  assert.equal(backups.length, 1, readdirSync(sb.paths.skills).join(', '));
+  assert.equal(readFileSync(join(sb.paths.skills, backups[0], 'SKILL.md'), 'utf8'), 'my own figma-build skill\n');
+  assert.match(stdout, /^\[warn\]/m);
+  assert.equal(
+    readFileSync(mine, 'utf8'),
+    readFileSync(join(sb.paths.offline, 'files', 'skills', 'figma-build', 'SKILL.md'), 'utf8'),
+  );
+});
+
+test('missing claude CLI is explained', async (t) => {
+  const sb = sandbox(t);
+  const { code, stdout } = await sb.run(['install'], {
+    DESIGNMATE_CLAUDE: join(sb.root, 'nowhere', 'claude.cmd'),
+  });
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /Claude Code/);
+  assert.match(stdout, /https:\/\/claude\.ai\/install\.(ps1|sh)/);
+  assert.ok(!existsSync(sb.paths.home), 'nothing is installed');
+});
+
+test('incomplete repo is refused before anything changes', async (t) => {
+  const sb = sandbox(t);
+  rmSync(join(sb.paths.repo, 'themes'), { recursive: true });
+  const { code, stdout } = await sb.run(['install']);
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /^\[error\].*themes/m);
+  assert.ok(!existsSync(sb.paths.home), 'nothing is installed');
+  assert.deepEqual(sb.npmCalls(), []);
+});
+
+test('npm failure is explained', async (t) => {
+  const sb = sandbox(t);
+  const { code, stdout } = await sb.run(['install'], { FAKE_NPM_FAIL: '1' });
+  assert.equal(code, 1, stdout);
+  assert.match(stdout, /^\[error\].*npm/m);
+  assert.match(stdout, /registry\.npmjs\.org/);
+  assert.deepEqual(readdirOrEmpty(join(sb.paths.home, 'mcp')), [], 'no half-installed MCP server');
+  assert.equal(sb.claudeCalls().filter(isAdd).length, 0);
+});
+
+test('downloads follow redirects and are verified', async (t) => {
+  const sb = sandbox(t);
+  await serveArtifacts(t, sb);
+  const { code, stdout } = await sb.run(['install'], { DESIGNMATE_OFFLINE_DIR: undefined });
+  assert.equal(code, 0, stdout);
+  assert.ok(existsSync(join(sb.paths.home, 'figwright-plugin', VERSION, 'manifest.json')));
+  assert.equal(
+    readFileSync(join(sb.paths.skills, 'figma-codegen', 'LICENSE'), 'utf8'),
+    readFileSync(join(sb.paths.offline, 'files', 'LICENSE'), 'utf8'),
+  );
+});
+
+test('download failure is explained', async (t) => {
+  const sb = sandbox(t);
+  const lock = await serveArtifacts(t, sb, { pluginStatus: 404 });
+  const { code, stdout } = await sb.run(['install'], { DESIGNMATE_OFFLINE_DIR: undefined });
+  assert.equal(code, 1, stdout);
+  assert.ok(stdout.includes(lock.figwright.plugin.url), stdout);
+  assert.match(stdout, /ask IT to allow github\.com, \*\.githubusercontent\.com and registry\.npmjs\.org/);
+  assert.deepEqual(readdirOrEmpty(join(sb.paths.home, 'figwright-plugin')), []);
+});
+
+test('node version gate', async () => {
+  const { nodeVersionOk } = await import('../../scripts/setup/env.mjs');
+  for (const version of ['18.20.4', '20.18.1', '21.7.3', '22.11.0', 'v19.9.0', '', 'banana']) {
+    assert.equal(nodeVersionOk(version), false, version);
+  }
+  for (const version of ['20.19.0', 'v20.19.5', '22.12.0', '23.0.0', '24.15.0', '25.1.0']) {
+    assert.equal(nodeVersionOk(version), true, version);
+  }
+});
