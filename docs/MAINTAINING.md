@@ -38,7 +38,6 @@ node scripts/list-tools.mjs
 
    It starts the server, lists its tools and stops it; Figma does not need to be open. It writes `tests/fixtures/figwright-tools-<version>.txt`. Delete the old version's file with `git rm`. Read the diff of the names: the skills test in step 5 fails if a Designmate skill names a tool that is gone.
 4. **Update the files that name the version:** `README.md` ("What you get" and the table of what gets installed where) and `NOTICE.md` ("Version used"). Then search for the old version, `git grep -n -F "<old version>"`, and update anything else that names it. These hits stay:
-   - The dated spec and plan in `docs/superpowers/`.
    - The usage example in `scripts/update-lock.mjs`.
    - `tests/setup/helpers.mjs` lines 31 and 177, and the comment in `tests/setup/upgrade.test.mjs` that names the same version. The setup tests make their own lock from that version, so it need not change. If you change it, change the two lines and the comment together.
    - The two `figwright-notes.md` files, which step 7 updates.
