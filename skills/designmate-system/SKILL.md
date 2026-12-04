@@ -1,6 +1,6 @@
 ---
 name: designmate-system
-description: Build or update a design system inside the open Figma file from a Designmate theme (neutral, violet, or a theme file path). Creates the Designmate Color and Designmate Size variable collections, text styles, shadow styles and the core components (Button, Input, Select, Checkbox, Badge, Card, KPI tile, Table header cell, Table body cell, Table row, Tab item, Tabs, Sidebar nav item, Top bar, Modal, Toast, Empty state) on a page called Design System, plus a Specimen section. Safe to re-run. Use it when the user asks to set up, rebuild, refresh or restyle the design system in Figma, or before designing screens in a Figma file that has no design system yet.
+description: Build or update a design system inside the open Figma file from a Designmate theme (neutral, violet, or a theme file path). Creates the Designmate Color and Designmate Size variable collections, text styles, shadow styles and the core components (Button, Input, Select, Checkbox, Badge, Card, KPI tile, Table header cell, Table body cell, Table row, Tab item, Tabs, Sidebar nav item, Top bar, Modal, Toast, Empty state) on a page called Design System, plus a Specimen section that shows the tokens. Safe to re-run. Use it when the user asks to set up, rebuild, refresh or restyle the design system in Figma, or before designing screens in a Figma file that has no design system yet.
 ---
 
 # designmate-system
@@ -40,12 +40,13 @@ Do each step in order. Later steps need the ids from earlier ones. Use one atomi
 3. **Text styles.** One style per type token, named `Designmate/<type>`: ten styles (display, h1, h2, h3, body, body-strong, small, caption, number, kpi). A theme made before `type.kpi` existed has no `kpi`: then make the other nine, and KPI figures use `Designmate/h1`. Say so in the report. Each style is a slow text write (note 3 in references/figwright-notes.md), so send them in batches of 4 to 6 styles, one batch at a time, not all ten at once.
 4. **Effect styles.** One per shadow, named `Designmate/shadow-sm`, `Designmate/shadow-md`, `Designmate/shadow-lg`.
 5. **Components.** Build each component from references/components.md inside a section named `Components` on the Design System page. Every colour is bound to a role variable, every size, gap, padding and radius to a size variable, every text to a text style, every shadow to an effect style. Nothing is typed in by hand when a token exists. Build small parts first (Button, Badge, Checkbox), then the parts that contain them (Table row, Modal, Toast).
-6. **Specimen.** Build a section named `Specimen` on the same page. It shows the colour scales and roles, each text style, the shadows, the spacing and radius scales, and one instance of every component in each of its variants. Instance the real components. Do not draw copies.
-7. **Verify.** Take `get_screenshot` of each Specimen band (each band is its own frame), not of the whole Specimen, and of each component set. Fix what is clipped, misaligned or unbound. Use `get_design_context` on a few components to confirm that fills, text and sizes resolve to Designmate tokens. Check with `get_local_components` that the `Components` section holds the 17 components named in references/components.md. At most 3 fix passes, then report what is left.
+6. **Specimen.** Build a section named `Specimen` on the same page. It shows the tokens only, in one vertical frame named `Bands` with three bands: `Band / Colour` (the colour scales and roles), `Band / Type` (each text style) and `Band / Shadow, spacing and radius` (the shadows, and the spacing and radius scales). The names are fixed, so a re-run finds the bands. The Specimen does not repeat the components: every variant shows in its set in the `Components` section.
+7. **Verify.** Take one `get_screenshot` of each Specimen band, not of the whole Specimen, and one of each component set in the `Components` section, Tabs and Top bar included. Fix what is clipped, misaligned or unbound. Use `get_design_context` on a few components to confirm that fills, text and sizes resolve to Designmate tokens. Check with `get_local_components` that the `Components` section holds the 17 components named in references/components.md. At most 3 fix passes, then report what is left.
 8. **Report.** Tell the user, in plain words:
    - the theme used and the file it came from;
    - counts: created, updated, unchanged, for variables, text styles, effect styles and components;
    - extras and duplicates found by name (see Re-running), with the question whether to delete them;
+   - frames in the Specimen other than its three bands, such as component bands from an earlier version, with the question whether to delete them;
    - anything the tools could not express (see Limits);
    - a first screen prompt to try, which uses the `designmate-screens` skill.
 
@@ -61,7 +62,8 @@ Match by exact name every time. Never create a second thing with a name that exi
   - Add missing component properties and bind them.
   - Never delete a variant, property, style or variable that exists. List extras and duplicates in the report, and ask before deleting.
   - Never call `combine_as_variants` on components that are already in a set: it would make a second set. If a component cannot be repaired in place, leave it, say why in the report, and ask the user.
-- **Page, sections, Specimen:** found by name. Redraw only the Specimen bands whose items were created, renamed or removed: a variable, a style, a component or a variant. Also redraw the Type band when a text style's values changed, because its labels show sizes. When only values changed otherwise, leave the Specimen alone. Keep the `Specimen` section and replace only the frames being redrawn. Do this without asking: those frames are this skill's own drawing, so the rule to ask before deleting does not cover them.
+- **Page, sections, Specimen:** found by name. The bands are found by their fixed names in the `Bands` frame. Draw a band that is missing. Redraw a band only when an item it shows was created, renamed or removed: a colour variable for `Band / Colour`, a text style for `Band / Type`, an effect style or a size variable for `Band / Shadow, spacing and radius`. Also redraw `Band / Type` when a text style's values changed, because its labels show sizes. A component change never redraws the Specimen. When only values changed otherwise, leave the Specimen alone. Keep the `Specimen` section and the `Bands` frame, and replace only the bands being redrawn. Do this without asking: those bands are this skill's own drawing, so the rule to ask before deleting does not cover them.
+- **Other frames in the Specimen,** such as one band per component from an earlier version: leave them, list them in the report, and ask before deleting them.
 
 If the theme changed a colour, only variable values change, and all components and the Specimen follow by binding. That is the point of binding everything.
 
@@ -76,7 +78,7 @@ If the theme changed a colour, only variable values change, and all components a
 - Light theme, one mode. Font is Inter in Figma.
 - Names are fixed: `Designmate Color`, `Designmate Size`, `Designmate/<type>`, `Designmate/shadow-<size>`.
 - Never hardcode a colour, size or radius that has a token.
-- Ask before deleting anything, except the Specimen's own frames (see Re-running). Never delete user content.
+- Ask before deleting anything, except the Specimen bands being redrawn (see Re-running). Never delete user content.
 - Do not touch pages other than `Design System`.
 
 ## Figwright tools used
@@ -89,5 +91,5 @@ If the theme changed a colour, only variable values change, and all components a
 - `create_component`, `combine_as_variants` (first build only), `clone_node`, `rename_node`, `reparent_nodes`, `add_component_property`, `bind_component_property`, `set_component_documentation` for components.
 - `create_frame`, `create_text`, `set_text`, `create_vector`, `set_auto_layout`, `set_layout_props`, `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node`, `create_instance`, `set_instance_properties`, `reorder_nodes` for building.
 - `batch` for atomic groups of the calls above, one at a time.
-- `delete_nodes`, as a call of its own (a batch refuses deletes), to replace the Specimen frames being redrawn.
+- `delete_nodes`, as a call of its own (a batch refuses deletes), to replace the Specimen bands being redrawn.
 - `get_screenshot`, `get_design_context`, `search_nodes`, `get_nodes_info` (small nodes only) to verify, and to poll after a timeout.

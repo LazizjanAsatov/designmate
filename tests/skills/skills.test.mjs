@@ -181,6 +181,17 @@ test('designmate-system: every full list of components names the same 17', () =>
   }
 });
 
+// A re-run finds the Specimen's bands by name, so SKILL.md and components.md must name the same three.
+test('designmate-system: SKILL.md and components.md name the same three Specimen bands', () => {
+  const bands = ['Band / Colour', 'Band / Shadow, spacing and radius', 'Band / Type'];
+  for (const rel of ['SKILL.md', 'references/components.md']) {
+    const text = read(path.join(skillsDir, 'designmate-system', rel));
+    const named = [...new Set(backticked(text).filter((t) => t.startsWith('Band / ')))].sort();
+    assert.deepEqual(named, bands, `${rel}: the bands it names differ from the three fixed ones`);
+    assert.ok(text.includes('`Bands`'), `${rel}: names the frame \`Bands\``);
+  }
+});
+
 // Each skill is installed on its own, so each carries a copy of the notes. Edit both the same way.
 test('the two figwright-notes.md files are byte-identical', () => {
   const [system, screens] = SKILLS.map((name) =>

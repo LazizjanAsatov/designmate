@@ -55,6 +55,10 @@ A state's action is a Secondary Button when the page already shows a Primary. Us
 - **Loading**: keep the real layout. Show skeleton rows: rectangles in `role/surface-muted`, same heights as real rows, with `radius/sm`. KPI tiles show a skeleton bar where the figure goes (see Recipes). No spinners over whole pages. Keep headers and filters visible.
 - **Error**: the Empty state component with `Kind` = Error. Say what happened in plain words, and give a "Try again" Button. A small inline error (a failed row, a failed save) uses a Toast with `Status` = Danger, not a full page.
 
+## Modals and overlays
+
+- Show a modal on a scrim: a rectangle in `role/text` with node opacity 0.4, at 0, 0, the size of the frame it covers. If that frame has auto-layout, see note 15 in [figwright-notes.md](./figwright-notes.md).
+
 ## Recipes
 
 These parts are local auto-layout frames built from tokens, not instances, because an instance cannot take new children through the tools. Name each one clearly.

@@ -18,7 +18,7 @@ token in brackets.
 2. Build its parts with auto-layout (`set_auto_layout`). Size with HUG and FILL (`set_layout_props`), not fixed numbers, except where a fixed height is given here.
 3. Bind as you build: `bind_variable_to_paint` for fills and strokes, `bind_variable_to_node` for padding, gap, width, height and corner radius, `apply_style_to_node` for text and shadows.
 4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md, State=Default`), then `combine_as_variants`, only when no set with that name exists yet. Read the set back to confirm the properties were derived. Then lay the set out as a grid, because combined members sit on top of each other: `set_auto_layout` with `layoutMode: "GRID"`, `gridColumnCount` set to the number of values of the first property, `gridAutoTracks: "ROWS"` and `gridItemsPositioning: "ROW_AUTO_FLOW"`. Bind the padding and both gaps (`gridRowGap`, `gridColumnGap`) to `space/4`, and size the set HUG. Never set `gridRowCount`: it fails. To add a variant to an existing set, see "Re-running" in SKILL.md. Never combine components that are already in a set.
-5. Editable text and optional parts become component properties: `add_component_property`, then `bind_component_property`. A property that is declared but not bound does nothing. A text property's default is shared by every variant of the set. Choose default copy that fits all variants, and set real copy on each Specimen instance.
+5. Editable text and optional parts become component properties: `add_component_property`, then `bind_component_property`. A property that is declared but not bound does nothing. A text property's default is shared by every variant of the set. Choose default copy that fits all variants.
 6. Icons are fixed glyphs in this version. Draw each with `create_vector`, and pass `strokes: []` or a stroke bound to a role: a new vector gets a 1 px black stroke. Hide an icon with its boolean when the glyph does not fit.
 7. Add a one-line description with `set_component_documentation`.
 8. Make the minimum hit area at least 32 high for dense desktop controls, as set below.
@@ -135,7 +135,6 @@ contrast checks do not flag them.
 - Variants: `Size` = Sm (400 wide), Md (560 wide).
 - Fill `role/surface`, radius `radius/xl`, shadow `Designmate/shadow-lg`. Header and footer padding `space/6`, body padding `space/6`, gap `space/4`.
 - Title `Designmate/h3`. The footer holds a Secondary and a Primary Button. Only one Primary.
-- Specimen shows the modal on a scrim: a rectangle in `role/text` at 40 percent opacity. Fix the opacity on the node, not in a colour.
 
 ## Toast
 
@@ -160,13 +159,19 @@ contains them. Use real instances of Button inside Modal and Empty state.
 
 ## Specimen
 
-Section `Specimen`, laid out as vertical bands with `space/10` between bands. Each band is its own
-frame, so it can be redrawn and checked on its own:
+Section `Specimen`. It shows the tokens only: colour, type, shadows, spacing and radius. It does not
+repeat the components. Every variant shows in its set in the `Components` section.
 
-1. Colour: each scale as a row of swatches with its step number, then each role as a swatch with its name.
-2. Type: each style gets one sample line whose text is the style's name and size, for example "h2 · 20/28 Semi Bold".
-3. Shadow, spacing and radius: one square per shadow, one bar per space token, one box per radius.
-4. Components: one band per component, showing each variant.
+The bands sit in one vertical auto-layout frame named `Bands`, with `space/10` between bands. Each
+band is its own frame, with a fixed name, so a re-run finds it, and it can be redrawn and checked
+on its own:
+
+1. `Band / Colour`: each scale as a row of swatches with its step number, then each role as a swatch with its name.
+2. `Band / Type`: each style gets one sample line whose text is the style's name and size, for example "h2 · 20/28 Semi Bold".
+3. `Band / Shadow, spacing and radius`: one band with three groups inside: one square per shadow, one bar per space token, one box per radius.
+
+Create `Bands` and each band with `clipsContent: false`, so the shadows show in full. Then resize
+the section to fit `Bands`.
 
 Label text in the Specimen uses the same text styles and colours as everything else. Bind the
 Specimen's gaps and padding to tokens. Swatch and bar sizes may be fixed numbers.
