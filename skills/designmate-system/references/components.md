@@ -135,7 +135,7 @@ contrast checks do not flag them.
 - Variants: `Trend` = Up, Down, Flat, None sets the arrow. None has no arrow. `Tone` = Good, Bad, Neutral sets the colour of the arrow and the delta text: Good is `role/success`, Bad is `role/danger`, Neutral is `role/text-secondary`.
 - Eight members, made in this order: `Trend=Up, Tone=Good`, `Trend=Up, Tone=Bad`, `Trend=Up, Tone=Neutral`, `Trend=Down, Tone=Good`, `Trend=Down, Tone=Bad`, `Trend=Down, Tone=Neutral`, `Trend=Flat, Tone=Neutral`, `Trend=None, Tone=Neutral`. Up or Down with Neutral is a real change that is neither good nor bad. Flat is no change.
 - The set's description says which combinations exist: "Trend sets the arrow, Tone its colour. Up and Down come with Good, Bad or Neutral. Flat and None are Neutral only."
-- Lay the set out with 3 columns, one per `Tone`, so each row holds one `Trend`. For this set, that replaces the first-property rule of step 4.
+- Lay the set out with 3 columns, so the rows are Up (Good, Bad, Neutral), Down (Good, Bad, Neutral), then Flat and None. For this set, that replaces the first-property rule of step 4.
 - Frame: fill `role/surface`, stroke `role/border` 1, radius `radius/lg`, padding `space/5`, gap `space/2`.
 - Label `Designmate/small`, colour `role/text-secondary`. Figure `Designmate/kpi`, colour `role/text`, for every KPI figure: counts, rates and amounts. If the theme has no `kpi`, the figure uses `Designmate/h1`. Delta line `Designmate/caption`. The note is `role/text-secondary` in every member.
 - The figure is left aligned. `Show delta` shows or hides the whole delta line.
@@ -203,7 +203,7 @@ contrast checks do not flag them.
 
 - Anatomy: a horizontal frame, full width. Left: the title. Middle: a flexible space. Right: an optional search field, an optional actions group and a user chip.
 - `Show search` is bound to the search field's visibility, and `Show actions` to the actions group's.
-- The actions group holds Secondary Buttons only, never a Primary: build it with one Secondary Md Button, whose label is the nested Button's `Label`. Page actions, including the page's one Primary, live in the page header.
+- The actions group holds Secondary Buttons only, never a Primary: build it with one Secondary Md Button that reads "Help" (set the nested Button's `Label` with `set_instance_properties`). Page actions, including the page's one Primary, live in the page header.
 - Height 64, horizontal padding `space/10`, the page margin, so the bar's title lines up with the page title. Fill `role/surface`, bottom stroke `role/border` 1.
 - Title `Designmate/h2`, colour `role/text`. The title is the product or section name. The page's `h1` sits in the page header, not in the top bar.
 
