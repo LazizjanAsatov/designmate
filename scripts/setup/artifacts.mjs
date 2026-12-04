@@ -13,6 +13,10 @@ const SHA256 = /^[0-9a-f]{64}$/;
 export const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const REQUIRED_FILES = ['LICENSE', 'skills/figma-build/SKILL.md', 'skills/figma-codegen/SKILL.md'];
 const RETRY_CODES = ['EPERM', 'EACCES', 'EBUSY'];
+// A removal gets 3 tries in all, with these waits between them (1.5 s), on the errors that a short
+// wait can fix: Node's own retry codes for rm, plus EACCES.
+const REMOVE_WAITS_MS = [500, 1000];
+const REMOVE_RETRY_CODES = ['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY', 'EMFILE', 'ENFILE'];
 const BUSY_HINT = 'Close programs that may be using it (such as Claude Code or Figma), then run setup again.';
 // Files Finder and Explorer add to a folder a person opens. They are not part of what was unpacked.
 const FOLDER_SETTINGS_FILES = ['.ds_store', 'thumbs.db', 'desktop.ini'];
@@ -155,9 +159,27 @@ export async function renameWithRetry(from, to) {
   }
 }
 
-export async function removePath(path) {
+// Removes a file or a folder tree, and tries the whole removal again after a brief lock (a virus
+// scanner, search indexing). Never pass rm's own `maxRetries`: a recursive rm applies it again at
+// every folder level, so the tries and the waits multiply with depth. With 5, a file that a running
+// Figwright server keeps open 6 levels down in mcp/ meant about 4 hours of waits before uninstall
+// gave up. `remove` and `wait` stand in for rm and sleep in tests.
+export async function removeWithRetry(path, { remove = rm, wait = sleep } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await remove(path, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      if (!REMOVE_RETRY_CODES.includes(error.code) || attempt >= REMOVE_WAITS_MS.length) throw error;
+      await wait(REMOVE_WAITS_MS[attempt]);
+    }
+  }
+}
+
+// removeWithRetry, with setup's advice when something still holds the path.
+export async function removePath(path, options) {
   try {
-    await rm(path, { recursive: true, force: true, maxRetries: 5 });
+    await removeWithRetry(path, options);
   } catch (error) {
     throw new SetupError(`Could not remove ${path}: ${error.code || error.message}.`, BUSY_HINT);
   }
@@ -306,6 +328,6 @@ export async function unpackZip(zipPath, destDir, verify) {
     await verify(temp);
     await replaceDir(temp, destDir);
   } finally {
-    await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+    await removeWithRetry(temp);
   }
 }

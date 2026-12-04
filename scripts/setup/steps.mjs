@@ -12,6 +12,7 @@ import {
   pluginArtifact,
   readJsonFile,
   removeTemps,
+  removeWithRetry,
   renameWithRetry,
   replaceDir,
   sha256File,
@@ -200,7 +201,7 @@ export async function installRuntime(ctx, npm) {
     }
     await replaceDir(temp, runtime);
   } finally {
-    await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+    await removeWithRetry(temp);
   }
   out.done(`Figwright MCP server ${version}: ${runtime}`);
   return entry;
@@ -373,7 +374,7 @@ async function fetchFigwrightFiles(cfg, lock) {
     }
     return staging;
   } catch (error) {
-    await rm(staging, { recursive: true, force: true, maxRetries: 3 });
+    await removeWithRetry(staging);
     throw error;
   }
 }
@@ -426,12 +427,12 @@ export async function installSkills(ctx, specs) {
         }
         await replaceDir(temp, dir);
       } finally {
-        await rm(temp, { recursive: true, force: true, maxRetries: 3 });
+        await removeWithRetry(temp);
       }
       out.done(`${state.exists && ours ? 'Updated skill' : 'Skill'} ${spec.name}: ${dir}`);
     }
   } finally {
-    if (staging) await rm(staging, { recursive: true, force: true, maxRetries: 3 });
+    if (staging) await removeWithRetry(staging);
   }
 }
 

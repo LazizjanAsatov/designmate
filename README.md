@@ -90,6 +90,8 @@ Check changes nothing. It reports each piece as ok, missing or wrong.
 | Check | `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Check` | `bash setup.sh --check` |
 | Uninstall | `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Uninstall` | `bash setup.sh --uninstall` |
 
+Close every Claude Code session before you uninstall, because a running session keeps the files of Figwright's MCP server in use.
+
 Uninstall removes only what setup installed. Anything it did not install, such as a `figwright` entry you added yourself, is left alone.
 
 Other flags: `-Force` / `--force` replaces a different `figwright` entry, and `-Yes` / `--yes` answers yes to the offer to install Node.

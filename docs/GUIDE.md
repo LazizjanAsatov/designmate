@@ -114,6 +114,8 @@ On a Mac, use `bash setup.sh --check`. Check changes nothing. It lists each piec
 
 ## Remove Designmate
 
+Close every Claude Code session first, because a running session keeps the files of Figwright's MCP server in use.
+
 Windows: `powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Uninstall`. macOS: `bash setup.sh --uninstall`.
 
 This removes only what setup installed. Anything you added yourself stays.
