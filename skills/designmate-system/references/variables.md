@@ -39,10 +39,13 @@ and `update_variable` take in `scopes`.
 | Scale | `neutral/0`, `neutral/50`, `neutral/100`, `neutral/200` to `neutral/900`, `neutral/950` (12) | the hex | `[]` (an empty list keeps them out of the pickers) |
 | Scale | `primary/50`, `primary/100` to `primary/900`, `primary/950` (11) | the hex | `[]` |
 | Role | `role/bg`, `role/surface`, `role/surface-muted` | alias or hex, as the theme gives it | `FRAME_FILL`, `SHAPE_FILL` |
-| Role | `role/text`, `role/text-secondary`, `role/text-tertiary`, `role/on-primary` | alias or hex | `TEXT_FILL`, `SHAPE_FILL` |
-| Role | `role/border`, `role/border-strong` | alias or hex | `STROKE_COLOR` |
+| Role | `role/text`, `role/text-secondary`, `role/text-tertiary`, `role/on-primary` | alias or hex | `TEXT_FILL`, `SHAPE_FILL`, `STROKE_COLOR` |
+| Role | `role/border`, `role/border-strong` | alias or hex | `STROKE_COLOR`, `SHAPE_FILL`, `FRAME_FILL` |
 | Role | `role/primary`, `role/primary-hover`, `role/primary-soft` | alias or hex | `FRAME_FILL`, `SHAPE_FILL`, `TEXT_FILL`, `STROKE_COLOR` |
 | Role | `role/success`, `role/success-soft`, `role/warning`, `role/warning-soft`, `role/danger`, `role/danger-soft`, `role/info`, `role/info-soft`, `role/idle`, `role/idle-soft` | alias or hex | `FRAME_FILL`, `SHAPE_FILL`, `TEXT_FILL`, `STROKE_COLOR` |
+
+The scopes follow how the roles are used. Text roles also colour line icons, which are strokes.
+Border roles also fill lines and swatches.
 
 Create the scales first, then the roles, so each role can alias a scale variable by id. A role is an
 alias when the theme gives an alias (`{color.neutral.200}`): its Figma value is a variable alias to
