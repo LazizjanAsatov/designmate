@@ -67,6 +67,13 @@ bash tests/wrappers/setup-sh.test.sh
    - `create_vector` default strokes: does a new vector still get a 1 px black stroke? And does `strokes: []` leave it with no stroke?
    - The `reorder_nodes` index: within one parent, does a move to a later index still land one place early?
    - The publishing default: called without `hiddenFromPublishing`, does `create_variable_collection` still answer `false`, against its own description?
+   - Clone bindings: does a copy of a component member, made with `clone_node`, still lose its component-property bindings?
+   - Clone placement: does the copy still land at the end of its parent, not next to the original as the tool's description says?
+   - Combine order: does `combine_as_variants` still keep the members' layer order, whatever order the ids come in? Are a property's values still listed in the order the members were made?
+   - `strokesIncludedInLayout`: do new auto-layout frames still come out with `true`, against the `set_auto_layout` description?
+   - `clipsContent`: do a new frame and a new variant set still clip their content?
+   - The section's default fill: does `create_section` still make a dark grey (#444444) fill?
+   - ABSOLUTE children: does a child that is made ABSOLUTE, placed and sized in the batch that creates it still stay at its auto-layout parent's padding corner?
 
    Change both copies the same way, and put the new version and month in their opening paragraph. Remove a note that no longer holds. Run `npm test` again: it checks that the two copies match. Then run setup again, so the installed skills get the new notes.
 8. **Test in Figma.** Close the Figwright plugin and open it again (you do not import it again), start a new Claude Code session, ping, build the design system with `violet`, build one sample screen, and run the design system again to confirm it updates and does not duplicate. Look at the screenshots. Then uninstall and install again: both should be clean. Have a Mac teammate run `bash setup.sh` and `bash setup.sh --check` before you announce it.
