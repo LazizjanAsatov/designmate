@@ -74,6 +74,7 @@ bash tests/wrappers/setup-sh.test.sh
    - `clipsContent`: do a new frame and a new variant set still clip their content?
    - The section's default fill: does `create_section` still make a dark grey (#444444) fill?
    - ABSOLUTE children: does a child that is made ABSOLUTE, placed and sized in the batch that creates it still stay at its auto-layout parent's padding corner?
+   - The size of audit reads: on a whole 1440 screen, do a full-depth `get_design_context` and `scan_text_nodes` still answer too big, so that a screen is audited one section at a time?
 
    Change both copies the same way, and put the new version and month in their opening paragraph. Remove a note that no longer holds. Run `npm test` again: it checks that the two copies match. Then run setup again, so the installed skills get the new notes.
 8. **Test in Figma.** Close the Figwright plugin and open it again (you do not import it again), start a new Claude Code session, ping, build the design system with `violet`, build one sample screen, and run the design system again to confirm it updates and does not duplicate. Look at the screenshots. Then uninstall and install again: both should be clean. Have a Mac teammate run `bash setup.sh` and `bash setup.sh --check` before you announce it.

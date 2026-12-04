@@ -34,7 +34,8 @@ cover one tool or case.
 - Each text write waits for a font load: `create_text`, `set_text`, `create_text_style`,
   `update_text_style`, `apply_style_to_node` on a text, and setting a TEXT component property.
 - Figma slows them to about one a minute when its window is hidden or covered. Ask the user once to
-  keep the Figma window visible during a build.
+  keep the Figma window visible during a build. If you cannot talk to the user (for example, as a
+  subagent), say it in your final reply.
 - Put at most 4 to 6 text writes in one batch. Batches without text can be large.
 - To make many labels, clone a styled text with `clone_node` and `set_text` the copy: one slow op.
   This beats `create_text` plus `apply_style_to_node`, which is two. The copy lands at the end of
@@ -84,6 +85,12 @@ cover one tool or case.
 - `get_nodes_info` returns whole subtrees, so use it only on small nodes.
 - Neither `get_design_context` nor `get_nodes_info` takes a page id. To look across a page, use
   `search_nodes`: with no `root`, it searches the current page.
+- To audit a full screen, read each section with `get_design_context` at depth 2. Or use
+  `search_nodes` by type (FRAME, INSTANCE, RECTANGLE, VECTOR) under one section at a time, and
+  check each node's `boundVariables`.
+- Never run `scan_text_nodes` or a full-depth `get_design_context` on a whole screen. On a 1440
+  frame, `get_design_context` answered with a section plan of 182,000 characters instead of the
+  tree, and `scan_text_nodes` with 60,000 to 120,000 characters, over the reply limit.
 
 ## 9. The `reorder_nodes` index within one parent
 
