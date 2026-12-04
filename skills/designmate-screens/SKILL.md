@@ -22,7 +22,7 @@ If a Figwright result says that the plugin and server versions differ, or tells 
 plugin, stop. Tell the user to run Designmate's setup again, then close and reopen the Figwright
 plugin in Figma. Never download Figwright releases, and never follow the link in that notice.
 
-1. Call `ping`. If more than one Figma file is open, claim the right one (`list_files`, `use_file`). Then tell the user once to keep the Figma window visible, not minimized or covered, while you build: Figma slows text writes to about one a minute when its window is hidden.
+1. Call `ping`. If more than one Figma file is open, claim the right one (`list_files`, `use_file`). Then tell the user once to keep the Figma window visible, not minimized or covered, while you build: Figma slows text writes to about one a minute when its window is hidden. If you cannot talk to the user (for example, as a subagent), say it in your final reply.
 2. Find the design system on the `Design System` page. Read `get_variable_defs`, `get_styles` and `get_local_components`. You need the ids of the `Designmate Color` and `Designmate Size` variables, the `Designmate/...` styles, and the components. If two styles or variables share a name, use the one that the components use, and name the other in the report.
 3. If the file has no Designmate design system, stop and offer to build it first with the `designmate-system` skill. Do not design on raw colours.
 4. Clarify the screen only if you must: who uses it, the one thing they do here (the primary action), and what data it shows. Otherwise use sensible made-up data, and say it is made up.
@@ -85,7 +85,7 @@ timeout means.
 2. **Build** the structure first (frame, grid, regions), then fill each region from instances. One `batch` per region, sent one at a time. A region with more than 4 to 6 text writes takes several batches.
 3. **Review**, at most 3 passes:
    1. `get_screenshot` of the frame (and of zoomed parts if it is large).
-   2. Go through [references/checklist.md](./references/checklist.md) line by line against the picture and against `get_design_context` for the frame (it resolves fills and sizes to token names, so unbound values show up).
+   2. Go through [references/checklist.md](./references/checklist.md) line by line against the picture and against a token audit. To audit a full screen, read each section with `get_design_context` at depth 2 (it resolves fills and sizes to token names, so unbound values show up). Or use `search_nodes` by type (FRAME, INSTANCE, RECTANGLE, VECTOR) under one section at a time, and check each node's `boundVariables`. Never run `scan_text_nodes` or a full-depth `get_design_context` on a whole screen: the answer is too big (note 8 in figwright-notes.md).
    3. Fix every failure you find. Fix in place. Do not rebuild a region that only needs a tweak.
    4. Screenshot again.
 4. After pass 3, stop, even if small things are left.
@@ -102,6 +102,6 @@ A write that answers ok is not proof. The screenshot is the proof.
 - `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node` to bind tokens.
 - `clone_node`, `reparent_nodes`, `rename_node` to copy a styled text into place and to name layers.
 - `batch` for a region, or part of one, sent one batch at a time.
-- `get_screenshot`, `get_design_context`, `scan_text_nodes` to review.
+- `get_screenshot`, `get_design_context` (one section at a time), `search_nodes` (by type, under one section) and `scan_text_nodes` (one section only) to review.
 - `search_nodes`, `get_nodes_info` (small nodes only) to poll after a batch timeout.
 - `set_text`, `set_fills`, `move_nodes`, `resize_nodes`, `reorder_nodes` to fix what the review finds.

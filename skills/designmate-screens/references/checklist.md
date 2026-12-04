@@ -1,7 +1,8 @@
 # Review checklist
 
 Use this in each pass of the review loop (at most 3). Look at the screenshot first, then confirm
-with `get_design_context`. Mark each line pass or fail. Fix every fail, then screenshot again.
+with `get_design_context`, one section at a time. Mark each line pass or fail. Fix every fail, then
+screenshot again.
 
 ## 1. Alignment
 
