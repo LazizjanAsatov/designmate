@@ -13,8 +13,8 @@ shadow uses a `Designmate/shadow-<size>` effect style.
 
 Sizes below are px. Bind a height or width to the space step with the same value: 4 `space/1`,
 16 `space/4`, 20 `space/5`, 24 `space/6`, 32 `space/8`, 40 `space/10`, 48 `space/12` and
-64 `space/16`. These have no token and stay fixed numbers: 36, 360, 400, 560, 6 and 2. So do the
-1 px strokes.
+64 `space/16`. These have no token and stay fixed numbers: 36, 160, 360, 400, 560, 6 and 2. So do
+the 1 px strokes.
 
 Each component lists its properties in a table: name, type and default. Table row and Tabs have
 none. Use exactly these names, because designmate-screens sets properties by name.
@@ -128,7 +128,9 @@ contrast checks do not flag them.
 
 - Anatomy: a Card-style frame with a label, a figure, and an optional delta line (an arrow, the delta text, and a note).
 - Variants: `Trend` = Up, Down, Flat, None sets the arrow. None has no arrow. `Tone` = Good, Bad, Neutral sets the colour of the arrow and the delta text: Good is `role/success`, Bad is `role/danger`, Neutral is `role/text-secondary`.
-- Six members, made in this order: `Trend=Up, Tone=Good`, `Trend=Up, Tone=Bad`, `Trend=Down, Tone=Good`, `Trend=Down, Tone=Bad`, `Trend=Flat, Tone=Neutral`, `Trend=None, Tone=Neutral`. The set's description says which combinations exist.
+- Eight members, made in this order: `Trend=Up, Tone=Good`, `Trend=Up, Tone=Bad`, `Trend=Up, Tone=Neutral`, `Trend=Down, Tone=Good`, `Trend=Down, Tone=Bad`, `Trend=Down, Tone=Neutral`, `Trend=Flat, Tone=Neutral`, `Trend=None, Tone=Neutral`. Up or Down with Neutral is a real change that is neither good nor bad. Flat is no change.
+- The set's description says which combinations exist: "Trend sets the arrow, Tone its colour. Up and Down come with Good, Bad or Neutral. Flat and None are Neutral only."
+- Lay the set out with 3 columns, one per `Tone`, so each row holds one `Trend`. For this set, that replaces the first-property rule of step 4.
 - Frame: fill `role/surface`, stroke `role/border` 1, radius `radius/lg`, padding `space/5`, gap `space/2`.
 - Label `Designmate/small`, colour `role/text-secondary`. Figure `Designmate/kpi`, colour `role/text`, for every KPI figure: counts, rates and amounts. If the theme has no `kpi`, the figure uses `Designmate/h1`. Delta line `Designmate/caption`. The note is `role/text-secondary` in every member.
 - The figure is left aligned. `Show delta` shows or hides the whole delta line.
@@ -152,8 +154,9 @@ contrast checks do not flag them.
 
 ## Table body cell
 
-- Height 48, horizontal padding `space/3`, bottom stroke `role/border` 1, text `Designmate/body` in `role/text`.
-- Variants: `Type` = Text, Amount. Amount is right aligned and uses `Designmate/number`. A negative amount can use `role/danger`.
+- Height 48, width 160, horizontal padding `space/3`, bottom stroke `role/border` 1, text `Designmate/body` in `role/text`. On a screen, the cell is FILL in its row, so the row sets its width.
+- The value text fills the cell and truncates, in every member: `set_layout_props` with `layoutSizingHorizontal: "FILL"` on the text, then `set_text_properties` with `textTruncation: "ENDING"` and `maxLines: 1`.
+- Variants: `Type` = Text, Amount. Amount is right aligned (`textAlignHorizontal: "RIGHT"` on the text) and uses `Designmate/number`. A negative amount can use `role/danger`.
 
 | Property | Type | Default |
 | --- | --- | --- |
@@ -193,15 +196,17 @@ contrast checks do not flag them.
 
 ## Top bar
 
-- Anatomy: a horizontal frame, full width. Left: the title. Middle: a flexible space. Right: an actions slot (a search field, buttons, a user chip).
-- `Show search` is bound to the search field's visibility.
-- Height 64, horizontal padding `space/6`, fill `role/surface`, bottom stroke `role/border` 1.
+- Anatomy: a horizontal frame, full width. Left: the title. Middle: a flexible space. Right: an optional search field, an optional actions group and a user chip.
+- `Show search` is bound to the search field's visibility, and `Show actions` to the actions group's.
+- The actions group holds Secondary Buttons only, never a Primary: build it with one Secondary Md Button, whose label is the nested Button's `Label`. Page actions, including the page's one Primary, live in the page header.
+- Height 64, horizontal padding `space/10`, the page margin, so the bar's title lines up with the page title. Fill `role/surface`, bottom stroke `role/border` 1.
 - Title `Designmate/h2`, colour `role/text`. The title is the product or section name. The page's `h1` sits in the page header, not in the top bar.
 
 | Property | Type | Default |
 | --- | --- | --- |
 | `Title` | text | "Product" |
 | `Show search` | boolean | false |
+| `Show actions` | boolean | false |
 
 ## Modal
 
@@ -244,11 +249,14 @@ contrast checks do not flag them.
 | `Message` | text | "One short line that says what happened and what to do next." |
 | `Show action` | boolean | true |
 
+The action's label is the nested Button's `Label`: set it with `set_instance_properties` on the
+nested Button instance.
+
 ## Order of building
 
 Badge, Button, Checkbox, Input, Select, Tab item, Tabs, Sidebar nav item, Card, KPI tile, Table
 header cell, Table body cell, Table row, Top bar, Modal, Toast, Empty state. Parts first, then what
-contains them. Use real instances of Button inside Modal and Empty state.
+contains them. Use real instances of Button inside Top bar, Modal and Empty state.
 
 In the `Components` section, stack the components in this order: left aligned, 64 apart
 (`space/16`), and 64 in from the section's edges. Place them with `set_position`. Then resize the

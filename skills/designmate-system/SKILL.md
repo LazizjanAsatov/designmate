@@ -89,7 +89,7 @@ If the theme changed a colour, only variable values change, and all components a
 - `create_variable_collection`, `update_variable_collection`, `create_variable`, `set_variable_value`, `update_variable`, `rename_variable`, `set_variable_code_syntax` for the tokens.
 - `create_text_style`, `update_text_style`, `create_effect_style`, `update_effect_style` for the styles.
 - `create_component`, `combine_as_variants` (first build only), `clone_node`, `rename_node`, `reparent_nodes`, `add_component_property`, `edit_component_property`, `bind_component_property`, `set_component_documentation` for components.
-- `create_frame`, `create_text`, `set_text`, `create_vector`, `set_auto_layout`, `set_layout_props`, `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node`, `create_instance`, `set_instance_properties`, `reorder_nodes`, `set_position`, `resize_nodes` for building and placing.
+- `create_frame`, `create_text`, `set_text`, `set_text_properties`, `create_vector`, `set_auto_layout`, `set_layout_props`, `bind_variable_to_paint`, `bind_variable_to_node`, `apply_style_to_node`, `create_instance`, `set_instance_properties`, `reorder_nodes`, `set_position`, `resize_nodes` for building and placing.
 - `batch` for atomic groups of the calls above, one at a time.
 - `delete_nodes`, as a call of its own (a batch refuses deletes), to replace the Specimen bands being redrawn.
 - `get_screenshot`, `get_design_context`, `search_nodes`, `get_nodes_info` (small nodes only) to verify, and to poll after a timeout.
