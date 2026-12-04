@@ -192,6 +192,33 @@ test('designmate-system: SKILL.md and components.md name the same three Specimen
   }
 });
 
+// designmate-screens sets component properties by name. So every component in components.md lists its
+// properties, and every property name that patterns.md puts in backticks is one that components.md names.
+test('designmate-system: every component lists its properties, and patterns.md uses only those names', () => {
+  const doc = read(path.join(skillsDir, 'designmate-system', 'references', 'components.md')).replace(/\r\n/g, '\n');
+  const sections = doc.split(/^## /m).slice(1).map((s) => ({ name: s.slice(0, s.indexOf('\n')).trim(), body: s }));
+  const from = sections.findIndex((s) => s.name === 'How to build any component');
+  const to = sections.findIndex((s) => s.name === 'Order of building');
+  assert.ok(from >= 0 && to > from, 'components.md has "How to build any component" before "Order of building"');
+  for (const { name, body } of sections.slice(from + 1, to)) {
+    assert.ok(
+      /^\| Property \| Type \| Default \|$/m.test(body) || /^- Properties: none\./m.test(body),
+      `components.md "${name}": no property table and no "Properties: none."`,
+    );
+  }
+
+  const patterns = read(path.join(skillsDir, 'designmate-screens', 'references', 'patterns.md'));
+  const used = new Set();
+  for (const t of backticked(patterns)) {
+    for (const part of t.split(/,\s*/)) {
+      const n = part.split('=')[0].trim();
+      if (/^[A-Z][a-z]+( [a-z]+)*$/.test(n)) used.add(n);
+    }
+  }
+  assert.ok(used.size >= 8, `found only ${used.size} property names in patterns.md`);
+  for (const n of used) assert.ok(doc.includes(`\`${n}\``), `patterns.md uses \`${n}\`, which components.md does not name`);
+});
+
 // Each skill is installed on its own, so each carries a copy of the notes. Edit both the same way.
 test('the two figwright-notes.md files are byte-identical', () => {
   const [system, screens] = SKILLS.map((name) =>

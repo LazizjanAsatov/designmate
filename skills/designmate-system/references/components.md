@@ -24,7 +24,12 @@ none. Use exactly these names, because designmate-screens sets properties by nam
 1. Make the main component with `create_component`, named as in the headings below. Inside a `batch`, create it empty, with a name and size, and build its parts into it: `fromNodeId` is refused in a batch (see [figwright-notes.md](./figwright-notes.md)).
 2. Build its parts with auto-layout (`set_auto_layout`). Size with HUG and FILL (`set_layout_props`), not fixed numbers, except where a fixed height or width is given here. Pass `strokesIncludedInLayout: false` on every auto-layout frame that has a stroke: new frames count the stroke in the layout, so it would move the content (note 12 in figwright-notes.md).
 3. Bind as you build: `bind_variable_to_paint` for fills and strokes, `bind_variable_to_node` for padding, gap, width, height and corner radius, `apply_style_to_node` for text and shadows.
-4. For a component with variants, build one component per variant, name each member `Property=Value` (for example `Variant=Primary, Size=Md, State=Default`), then `combine_as_variants`, only when no set with that name exists yet. Make the members in the order their values are listed below, with the first property changing fastest: for Button, the four Variants at `Size=Sm, State=Default`, then the four at `Size=Md, State=Default`, and so on. Figma lists each property's values in the order the members were made, and the set keeps the members' layer order. A member may be made by copying a finished one with `clone_node` and changing the copy: the copy lands at the end of its parent, and it loses its property bindings (step 5). Read the set back with `get_component_api` to confirm the properties and the order of their values. If the layer order is off, fix it with `reorder_nodes` (note 9 in figwright-notes.md). Then lay the set out as a grid, because combined members sit on top of each other: `set_auto_layout` with `layoutMode: "GRID"`, `gridColumnCount` set to the number of values of the first property, `gridAutoTracks: "ROWS"` and `gridItemsPositioning: "ROW_AUTO_FLOW"`. Members fill the cells in layer order, so each row holds one member per value of the first property. Bind the padding and both gaps (`gridRowGap`, `gridColumnGap`) to `space/4`, and size the set HUG. Never set `gridRowCount`: it fails. Then set `clipsContent: false` on the set with `set_layout_props`, so the members' shadows show in full. To add a variant to an existing set, see "Re-running" in SKILL.md. Never combine components that are already in a set.
+4. For a component with variants, do these in order:
+   1. **Make the members.** Build one component per variant, and name each member `Property=Value` (for example `Variant=Primary, Size=Md, State=Default`). Make them in the order their values are listed below, with the first property changing fastest: for Button, the four Variants at `Size=Sm, State=Default`, then the four at `Size=Md, State=Default`, and so on. A component that lists its members' order (KPI tile) uses that order instead. Figma lists each property's values in the order the members were made. A member may be made by copying a finished one with `clone_node` and changing the copy: the copy lands at the end of its parent, and it loses its property bindings (step 5).
+   2. **Combine** them with `combine_as_variants`, only when no set with that name exists yet. The set keeps the members' layer order. Never combine components that are already in a set. To add a variant to an existing set, see "Re-running" in SKILL.md.
+   3. **Read the set back** with `get_component_api` to confirm the properties and the order of their values. If the layer order is off, fix it with `reorder_nodes` (note 9 in figwright-notes.md). Reordering layers does not change a value list. If a list is out of order, say so in the report.
+   4. **Lay the set out as a grid**, because combined members sit on top of each other: `set_auto_layout` with `layoutMode: "GRID"`, `gridColumnCount` set to the number of values of the first property, `gridAutoTracks: "ROWS"` and `gridItemsPositioning: "ROW_AUTO_FLOW"`. Members fill the cells in layer order, so in a set that has every combination, each row holds one member per value of the first property. Bind the padding and both gaps (`gridRowGap`, `gridColumnGap`) to `space/4`, and size the set HUG. Never set `gridRowCount`: it fails.
+   5. **Stop the clipping:** set `clipsContent: false` on the set with `set_layout_props`, so the members' shadows show in full.
 5. Editable text and optional parts become component properties: `add_component_property` on the set (or on a single component), then `bind_component_property` on the layer in every member: `characters` for a text, `visible` for a boolean. A property that is declared but not bound does nothing. A text property's default is shared by every variant of the set, so each default below is neutral copy that fits every variant. A member made with `clone_node` loses its bindings: bind each property again on the copy. Then check one copy with `get_design_context`, at its default detail: each bound layer shows `componentPropertyReferences`.
 6. Icons are fixed glyphs in this version. Draw each with `create_vector`, and pass `strokes: []` or a stroke bound to a role: a new vector gets a 1 px black stroke. Hide an icon with its boolean when the glyph does not fit.
 7. Add a one-line description with `set_component_documentation`.
@@ -267,16 +272,16 @@ section to fit, with `resize_nodes`.
 Section `Specimen`. It shows the tokens only: colour, type, shadows, spacing and radius. It does not
 repeat the components. Every variant shows in its set in the `Components` section.
 
-The bands sit in one vertical auto-layout frame named `Bands`, with `space/10` between bands. Each
-band is its own frame, with a fixed name, so a re-run finds it, and it can be redrawn and checked
-on its own:
+The bands sit in one vertical auto-layout frame named `Bands`, 64 in from the section's edges, with
+`space/10` between bands. Each band is its own frame, with a fixed name, so a re-run finds it, and
+it can be redrawn and checked on its own:
 
 1. `Band / Colour`: each scale as a row of swatches with its step number, then each role as a swatch with its name.
 2. `Band / Type`: each style gets one sample line whose text is the style's name and size, for example "h2 · 20/28 Semi Bold".
 3. `Band / Shadow, spacing and radius`: one band with three groups inside: one square per shadow, one bar per space token, one box per radius.
 
-Create `Bands` and each band with `clipsContent: false`, so the shadows show in full. Then resize
-the section to fit `Bands`.
+Create every frame in the Specimen with `clipsContent: false`, so the shadows show in full. Then
+resize the section to fit `Bands`.
 
 Label text in the Specimen uses the same text styles and colours as everything else. Bind the
 Specimen's gaps and padding to tokens. Swatch and bar sizes may be fixed numbers.
